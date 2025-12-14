@@ -551,9 +551,12 @@ export const SupabaseProvider = ({ children }) => {
         .select('*')
         .eq('user_id', user.id)
         .eq('date', todayStr)
-        .single();
+        .maybeSingle();
       
-      if (error && error.code !== 'PGRST116') throw error;
+      if (error) {
+        console.error('Attendance query error:', error);
+        return null;
+      }
       return data;
     } catch (error) {
       console.error('Error loading today attendance:', error);

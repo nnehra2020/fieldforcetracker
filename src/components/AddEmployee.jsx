@@ -77,12 +77,23 @@ export default function AddEmployee({ onClose, onEmployeeAdded }) {
   };
 
   const checkEmailExists = async (email) => {
-    const { data } = await supabase
-      .from('users')
-      .select('email')
-      .eq('email', email.toLowerCase().trim())
-      .maybeSingle();
-    return !!data;
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('email')
+        .eq('email', email.toLowerCase().trim())
+        .maybeSingle();
+      
+      if (error) {
+        console.error('Error checking email:', error);
+        throw error;
+      }
+      
+      return !!data;
+    } catch (error) {
+      console.error('Email check failed:', error);
+      throw error;
+    }
   };
 
   const createUserData = () => ({
@@ -94,14 +105,8 @@ export default function AddEmployee({ onClose, onEmployeeAdded }) {
     status: 'pending'
   });
 
-  const showSuccessMessage = (email) => {
-    const message = [
-      'Employee created with pending status!',
-      '',
-      `Employee must sign up with email: ${email}`,
-      'They will receive a verification email to activate their account.'
-    ].join('\n');
-    alert(message);
+  const showSuccessMessage = () => {
+    alert('Employee created with pending status!');
   };
 
   const handleSubmit = async (e) => {
@@ -113,25 +118,35 @@ export default function AddEmployee({ onClose, onEmployeeAdded }) {
       return;
     }
 
+    console.log('Starting employee creation...');
     setLoading(true);
     setError('');
 
     try {
+      console.log('Checking if email exists:', formData.email);
       const emailExists = await checkEmailExists(formData.email);
       if (emailExists) {
         throw new Error('An employee with this email already exists');
       }
 
       const userData = createUserData();
+      console.log('Creating user with data:', userData);
+      
       const { data: newUser, error: createError } = await supabase
         .from('users')
         .insert(userData)
         .select()
         .single();
 
-      if (createError) throw createError;
+      console.log('Supabase response:', { data: newUser, error: createError });
+      
+      if (createError) {
+        console.error('Supabase error:', createError);
+        throw createError;
+      }
 
-      showSuccessMessage(formData.email);
+      console.log('Employee created successfully:', newUser);
+      showSuccessMessage();
 
       onEmployeeAdded?.(newUser);
       onClose();
@@ -140,6 +155,7 @@ export default function AddEmployee({ onClose, onEmployeeAdded }) {
       console.error('Error creating employee:', err);
       setError(err?.message || 'Failed to create employee');
     } finally {
+      console.log('Setting loading to false');
       setLoading(false);
     }
   };

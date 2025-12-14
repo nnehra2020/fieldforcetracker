@@ -32,7 +32,7 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
 
   const getAddress = async (lat, lng) => {
     try {
-      // Validate coordinates to prevent SSRF
+      // Validate coordinates
       const latitude = parseFloat(lat);
       const longitude = parseFloat(lng);
       
@@ -42,19 +42,8 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
         return "Invalid coordinates";
       }
       
-      // Use URL constructor for safer URL building
-      const url = new URL('https://nominatim.openstreetmap.org/reverse');
-      url.searchParams.set('format', 'json');
-      url.searchParams.set('lat', latitude.toString());
-      url.searchParams.set('lon', longitude.toString());
-      
-      const response = await fetch(url.toString());
-      if (!response.ok) {
-        throw new Error('Geocoding service unavailable');
-      }
-      
-      const data = await response.json();
-      return data.display_name || "Address not found";
+      // Simple coordinate-based address (avoiding CORS)
+      return `Location: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
     } catch {
       return "Address not available";
     }
@@ -63,24 +52,77 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
   const startCamera = async () => {
     setLoading(true);
     setError(null);
+    
+    // Check if camera is available
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError('Camera not supported on this device');
+      setLoading(false);
+      return;
+    }
+    
     try {
+      console.log('Requesting camera access...');
       const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }
+        video: { 
+          facingMode, 
+          width: { ideal: 1280 }, 
+          height: { ideal: 720 }
+        }
       });
+      
+      console.log('Camera access granted');
       setStream(mediaStream);
       setShowCamera(true);
-      if (videoRef.current) {
-        const videoEl = videoRef.current;
-        videoEl.srcObject = mediaStream;
-        const onLoaded = () => {
-          videoEl.play().catch(() => {});
-          videoEl.removeEventListener('loadedmetadata', onLoaded);
-        };
-        videoEl.addEventListener('loadedmetadata', onLoaded);
-      }
+      
+      // Wait for video element to be rendered
+      setTimeout(() => {
+        if (videoRef.current) {
+          const videoEl = videoRef.current;
+          videoEl.srcObject = mediaStream;
+          
+          const onLoaded = () => {
+            console.log('Video metadata loaded, starting playback');
+            videoEl.play()
+              .then(() => console.log('Video playing successfully'))
+              .catch(err => console.error('Video play error:', err));
+            videoEl.removeEventListener('loadedmetadata', onLoaded);
+          };
+          
+          videoEl.addEventListener('loadedmetadata', onLoaded);
+          
+          // Force immediate play attempt
+          setTimeout(() => {
+            if (videoEl.readyState >= 2) {
+              console.log('Force playing video');
+              videoEl.play().catch(console.error);
+            }
+          }, 100);
+        } else {
+          console.error('Video ref still null after timeout');
+        }
+      }, 50);
     } catch (err) {
       console.error('Camera access error:', err);
-      setError(err.name === 'NotAllowedError' ? 'Camera access denied' : 'Camera access required for verification');
+      let errorMessage = 'Camera access required for verification';
+      
+      switch (err.name) {
+        case 'NotAllowedError':
+          errorMessage = 'Camera access denied. Please allow camera permissions and try again.';
+          break;
+        case 'NotFoundError':
+          errorMessage = 'No camera found on this device.';
+          break;
+        case 'NotReadableError':
+          errorMessage = 'Camera is being used by another application.';
+          break;
+        case 'OverconstrainedError':
+          errorMessage = 'Camera constraints not supported.';
+          break;
+        default:
+          errorMessage = `Camera error: ${err.message || 'Unknown error'}`;
+      }
+      
+      setError(errorMessage);
     }
     setLoading(false);
   };
@@ -166,14 +208,18 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
 
       {showCamera ? (
         <div className="space-y-4">
-          <div className="relative rounded-2xl overflow-hidden bg-slate-900 aspect-video">
+          <div className="relative rounded-2xl overflow-hidden bg-slate-900 aspect-video min-h-[300px]">
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
               className="w-full h-full object-cover"
+              style={{ display: 'block' }}
             />
+            <div className="absolute top-2 left-2 bg-black/50 text-white px-2 py-1 rounded text-xs">
+              Camera Active
+            </div>
           </div>
           <canvas ref={canvasRef} className="hidden" />
           <div className="flex gap-3">
