@@ -17,18 +17,21 @@ export default function MyVisits() {
   const [selectedMonth, setSelectedMonth] = useState(startOfMonth(new Date()));
   const [filterDate, setFilterDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [loading, setLoading] = useState(true);
   
   useEffect(() => {
     loadVisits();
   }, [selectedMonth, filterDate]);
   
   const loadVisits = async () => {
+    setLoading(true);
     const start = filterDate ? new Date(`${filterDate}T00:00:00.000Z`) : startOfMonth(selectedMonth);
     const end = filterDate
       ? new Date(new Date(`${filterDate}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000)
       : new Date(endOfMonth(selectedMonth).getTime() + 24 * 60 * 60 * 1000);
     const data = await getVisitsByRange(start, end);
     setVisits(data || []);
+    setLoading(false);
   };
   const navigate = useNavigate();
 
@@ -71,6 +74,25 @@ export default function MyVisits() {
     const date = new Date(dateStr);
     return format(date, 'EEEE, MMM d');
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
+            <Clock className="w-8 h-8 text-blue-600 animate-pulse" />
+          </div>
+          <h2 className="text-xl font-semibold text-slate-900 mb-2">Loading Visit History</h2>
+          <p className="text-slate-500 mb-6">Fetching your visit records...</p>
+          <div className="flex items-center justify-center gap-1">
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">

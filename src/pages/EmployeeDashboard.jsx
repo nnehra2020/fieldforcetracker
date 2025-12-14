@@ -98,12 +98,20 @@ export default function EmployeeDashboard() {
     };
   }, [customers, calculateDistance]);
   
-  if (loading || !user) {
+  if (loading || !user || attendanceLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-10 h-10 animate-spin text-slate-400 mx-auto mb-4">⟳</div>
-          <p className="text-slate-500">Loading dashboard...</p>
+          <div className="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
+            <MapPin className="w-8 h-8 text-blue-600 animate-pulse" />
+          </div>
+          <h2 className="text-xl font-semibold text-slate-900 mb-2">Loading Dashboard</h2>
+          <p className="text-slate-500 mb-6">Fetching your latest data...</p>
+          <div className="flex items-center justify-center gap-1">
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+          </div>
         </div>
       </div>
     );
@@ -386,18 +394,27 @@ export default function EmployeeDashboard() {
         )}
 
         {/* Today's Visits */}
-        <Card className="card-surface p-6 shadow-lg">
+        <Card className="card-surface p-6 shadow-lg transition-all duration-300">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="section-heading mb-0">Today's Visits</h2>
               <p className="subtext">Live view of your customer activity</p>
             </div>
-            <Badge variant="secondary" className="bg-slate-200 text-slate-700">
-              {todayVisits.length} visits
+            <Badge variant="secondary" className="bg-slate-200 text-slate-700 transition-all duration-200">
+              {attendanceLoading ? (
+                <div className="w-12 h-4 bg-slate-300 rounded animate-pulse" />
+              ) : (
+                `${todayVisits.length} visits`
+              )}
             </Badge>
           </div>
 
-          {todayVisits.length === 0 ? (
+          {attendanceLoading ? (
+            <div className="space-y-3">
+              <div className="h-20 bg-slate-100 rounded-xl animate-pulse" />
+              <div className="h-20 bg-slate-100 rounded-xl animate-pulse" />
+            </div>
+          ) : todayVisits.length === 0 ? (
             <Card className="p-8 border border-slate-100 shadow-sm text-center rounded-xl">
               <div className="w-16 h-16 rounded-full bg-slate-100 mx-auto flex items-center justify-center mb-3">
                 <MapPin className="w-8 h-8 text-slate-300" />
@@ -411,7 +428,7 @@ export default function EmployeeDashboard() {
               )}
             </Card>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-6 animate-fade-in">
               {inProgressVisits.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-sm font-semibold text-amber-700">
@@ -419,11 +436,13 @@ export default function EmployeeDashboard() {
                     In Progress
                   </div>
                   <div className="space-y-3">
-                    {inProgressVisits.map(visit => (
-                      <VisitCard key={visit.id} visit={visit} onClick={() => {
-                        setSelectedVisitId(visit.id);
-                        setShowCompleteVisitModal(true);
-                      }} />
+                    {inProgressVisits.map((visit, index) => (
+                      <div key={visit.id} className="animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
+                        <VisitCard visit={visit} onClick={() => {
+                          setSelectedVisitId(visit.id);
+                          setShowCompleteVisitModal(true);
+                        }} />
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -436,11 +455,13 @@ export default function EmployeeDashboard() {
                     Completed
                   </div>
                   <div className="space-y-3">
-                    {completedVisits.map(visit => (
-                      <VisitCard key={visit.id} visit={visit} onClick={() => {
-                        setSelectedVisitId(visit.id);
-                        setShowCompleteVisitModal(true);
-                      }} />
+                    {completedVisits.map((visit, index) => (
+                      <div key={visit.id} className="animate-slide-up" style={{ animationDelay: `${(inProgressVisits.length + index) * 100}ms` }}>
+                        <VisitCard visit={visit} onClick={() => {
+                          setSelectedVisitId(visit.id);
+                          setShowCompleteVisitModal(true);
+                        }} />
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -493,6 +514,55 @@ export default function EmployeeDashboard() {
           visitId={selectedVisitId}
         />
 
+        {/* Data Loading Overlay */}
+        {attendanceLoading && (
+          <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 flex items-center justify-center">
+            <div className="bg-white rounded-2xl p-6 shadow-2xl">
+              <div className="flex items-center gap-3">
+                <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                <span className="text-slate-700 font-medium">Refreshing data...</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="min-h-screen bg-slate-50 animate-pulse">
+      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-12">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-white/10" />
+              <div>
+                <div className="h-3 bg-white/20 rounded w-20 mb-2" />
+                <div className="h-5 bg-white/30 rounded w-32" />
+              </div>
+            </div>
+            <div className="h-8 bg-white/20 rounded w-20" />
+          </div>
+        </div>
+      </div>
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 -mt-6 pb-14 space-y-6">
+        <div className="bg-white rounded-2xl p-6 shadow-xl">
+          <div className="h-6 bg-slate-200 rounded w-48 mb-4" />
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="h-32 bg-slate-100 rounded-xl" />
+            <div className="h-32 bg-slate-100 rounded-xl" />
+          </div>
+        </div>
+        <div className="bg-white rounded-2xl p-6 shadow-lg">
+          <div className="h-6 bg-slate-200 rounded w-32 mb-4" />
+          <div className="space-y-3">
+            <div className="h-20 bg-slate-100 rounded-xl" />
+            <div className="h-20 bg-slate-100 rounded-xl" />
+          </div>
+        </div>
       </div>
     </div>
   );
