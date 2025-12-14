@@ -12,6 +12,7 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
   const canvasRef = useRef(null);
   const [stream, setStream] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1);
 
   const getLocation = () => {
     return new Promise((resolve, reject) => {
@@ -70,9 +71,10 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
       const constraints = {
         video: {
           facingMode: facingModeToUse,
-          width: { ideal: window.innerWidth },
-          height: { ideal: window.innerHeight },
-          aspectRatio: { ideal: 4/3 }
+          width: { ideal: facingModeToUse === 'user' ? 640 : window.innerWidth },
+          height: { ideal: facingModeToUse === 'user' ? 480 : window.innerHeight },
+          aspectRatio: { ideal: 4/3 },
+          zoom: zoomLevel
         }
       };
       
@@ -117,7 +119,18 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
   const switchCamera = async () => {
     const newFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
     setCurrentFacingMode(newFacingMode);
+    setZoomLevel(1); // Reset zoom when switching cameras
     await startCamera(newFacingMode);
+  };
+  
+  const handleZoom = (direction) => {
+    const newZoom = direction === 'in' ? Math.min(zoomLevel * 1.2, 3) : Math.max(zoomLevel / 1.2, 0.5);
+    setZoomLevel(newZoom);
+    
+    // Apply zoom to video element
+    if (videoRef.current) {
+      videoRef.current.style.transform = `scale(${1/newZoom})`;
+    }
   };
 
   const capturePhoto = async () => {
@@ -218,7 +231,8 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
               autoPlay
               playsInline
               muted
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover transition-transform duration-200"
+              style={{ transform: `scale(${1/zoomLevel})` }}
             />
             
             {/* Mobile Camera Controls Overlay */}
@@ -235,6 +249,26 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
                     >
                       <X className="w-6 h-6" />
                     </Button>
+                    
+                    {/* Zoom Controls */}
+                    <div className="flex items-center gap-2 bg-black/30 rounded-full px-3 py-1">
+                      <button
+                        onClick={() => handleZoom('out')}
+                        className="text-white hover:bg-white/20 rounded-full w-8 h-8 flex items-center justify-center text-lg font-bold"
+                      >
+                        -
+                      </button>
+                      <span className="text-white text-sm min-w-[3rem] text-center">
+                        {Math.round(zoomLevel * 100)}%
+                      </span>
+                      <button
+                        onClick={() => handleZoom('in')}
+                        className="text-white hover:bg-white/20 rounded-full w-8 h-8 flex items-center justify-center text-lg font-bold"
+                      >
+                        +
+                      </button>
+                    </div>
+                    
                     <Button
                       variant="ghost"
                       size="sm"
