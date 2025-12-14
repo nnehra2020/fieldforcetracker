@@ -132,11 +132,31 @@ function App() {
                   <AdminDashboard />
                 </ProtectedRoute>
               } />
-              <Route path="/customers" element={<Customers />} />
-              <Route path="/my-visits" element={<MyVisits />} />
-              <Route path="/new-visit" element={<EnhancedNewVisit />} />
-              <Route path="/add-client" element={<AddClient />} />
-              <Route path="/visit/:id" element={<VisitDetails />} />
+              <Route path="/customers" element={
+                <ProtectedRoute>
+                  <Customers />
+                </ProtectedRoute>
+              } />
+              <Route path="/my-visits" element={
+                <ProtectedRoute>
+                  <MyVisits />
+                </ProtectedRoute>
+              } />
+              <Route path="/new-visit" element={
+                <ProtectedRoute>
+                  <EnhancedNewVisit />
+                </ProtectedRoute>
+              } />
+              <Route path="/add-client" element={
+                <ProtectedRoute>
+                  <AddClient />
+                </ProtectedRoute>
+              } />
+              <Route path="/visit/:id" element={
+                <ProtectedRoute>
+                  <VisitDetails />
+                </ProtectedRoute>
+              } />
               <Route path="/employee-detail" element={
                 <ProtectedRoute adminOnly={true}>
                   <EmployeeDetail />
@@ -148,8 +168,16 @@ function App() {
                 </ProtectedRoute>
               } />
               <Route path="/login" element={<Login />} />
-              <Route path="/profile" element={<Profile />} />
-              <Route path="/customer/:id" element={<CustomerDetail />} />
+              <Route path="/profile" element={
+                <ProtectedRoute>
+                  <Profile />
+                </ProtectedRoute>
+              } />
+              <Route path="/customer/:id" element={
+                <ProtectedRoute>
+                  <CustomerDetail />
+                </ProtectedRoute>
+              } />
             </Routes>
           </ErrorBoundary>
         </PageTransition>
