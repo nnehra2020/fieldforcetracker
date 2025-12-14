@@ -1,217 +1,278 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSupabase } from '../context/SupabaseContext.jsx';
-import { EnhancedButton } from "@/components/ui/enhanced-button.jsx";
-import { GlassCard } from "@/components/ui/glass-card.jsx";
+import { supabase } from '../lib/supabase.js';
+import { Button } from "@/components/ui/button.jsx";
+import { Card } from "@/components/ui/card.jsx";
 import { Input } from "@/components/ui/input.jsx";
 import { Label } from "@/components/ui/label.jsx";
-import { MapPin, Loader2, AlertCircle, Building2 } from "lucide-react";
+import { MapPin, Loader2, AlertCircle } from "lucide-react";
+
+// Password validation constants
+const MIN_PASSWORD_LENGTH = 8;
 
 export default function Login() {
+  const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const navigate = useNavigate();
-  const { login, loginWithGoogle } = useSupabase();
+  const [searchParams] = useSearchParams();
+  const { login } = useSupabase();
   
-  // Clear errors when component mounts
+  // Check for success message and clear errors when component mounts
   useEffect(() => {
+    const message = searchParams.get('message');
+    const verified = searchParams.get('verified');
+    
+    if (message) {
+      setSuccessMessage(message);
+    } else if (verified === 'true') {
+      setSuccessMessage('Email verified successfully! You can now sign in.');
+    }
     setError('');
-  }, []);
+  }, [searchParams]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
 
-    try {
-      const success = await login(email, password);
-      if (success) {
-        navigate('/dashboard');
-      } else {
-        setError('Invalid email or password');
+    if (isSignUp) {
+      if (password !== confirmPassword) {
+        setError('Passwords do not match');
+        setLoading(false);
+        return;
       }
-    } catch (err) {
-      setError('Login failed. Please try again.');
-    }
-    
-    setLoading(false);
-  };
-
-  const handleDemoLogin = (userType) => {
-    if (userType === 'employee1') {
-      setEmail('rajesh.kumar@autorobotics.com');
-      setPassword('demo123');
-    } else if (userType === 'employee2') {
-      setEmail('priya.sharma@autorobotics.com');
-      setPassword('demo123');
-    } else if (userType === 'admin') {
-      setEmail('admin@autorobotics.com');
-      setPassword('admin123');
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    try {
-      setLoading(true);
-      setError(''); // Clear any previous errors
-      
-      console.log('Attempting Google sign-in...');
-      const success = await loginWithGoogle();
-      
-      if (success) {
-        console.log('Google sign-in successful, redirecting...');
-        navigate('/dashboard');
-      } else {
-        console.log('Google sign-in returned false');
-        setError('Google sign-in was cancelled or failed');
+      if (password.length < MIN_PASSWORD_LENGTH) {
+        setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`);
+        setLoading(false);
+        return;
       }
-    } catch (err) {
-      console.error('Google sign-in error:', err);
-      setError(`Google sign-in failed: ${err.message || 'Unknown error'}`);
-    } finally {
+      try {
+        // Check if employee exists and is pending
+        const { data: existingEmployee, error: checkError } = await supabase
+          .from('users')
+          .select('*')
+          .eq('email', email)
+          .single();
+
+        if (checkError && checkError.code !== 'PGRST116') {
+          throw new Error('Error checking employee status');
+        }
+
+        if (!existingEmployee) {
+          throw new Error('You must be added as an employee by an administrator before signing up');
+        }
+
+        if (existingEmployee.status === 'active') {
+          // Check if Supabase auth user actually exists
+          const { data: authUsers } = await supabase.auth.admin.listUsers();
+          const authUserExists = authUsers.users.some(u => u.email === email);
+          
+          if (authUserExists) {
+            throw new Error('Account already exists and is active. Please sign in instead.');
+          }
+          // If no auth user exists, allow signup to create it
+        }
+
+        // Create Supabase auth user with email verification
+        const { data, error } = await supabase.auth.signUp({
+          email: email,
+          password: password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/fieldforcetracker/login?verified=true`,
+            data: {
+              full_name: name || existingEmployee.name,
+              employee_id: existingEmployee.employee_id
+            }
+          }
+        });
+
+        if (error) throw error;
+
+        if (data.user && !data.user.email_confirmed_at) {
+          setSuccessMessage('Verification email sent! Please check your email and click the verification link before signing in.');
+        } else {
+          setSuccessMessage('Account created successfully! Please sign in.');
+        }
+        
+        setIsSignUp(false);
+        setEmail('');
+        setPassword('');
+        setConfirmPassword('');
+        setName('');
+      } catch (err) {
+        setError(err.message || 'Failed to create account');
+      }
+      setLoading(false);
+    } else {
+      try {
+        const success = await login(email, password);
+        if (success) {
+          navigate('/dashboard');
+        } else {
+          setError('Invalid email or password');
+        }
+      } catch (err) {
+        setError(err.message || 'Login failed. Please try again.');
+      }
       setLoading(false);
     }
   };
-
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 flex items-center justify-center px-6 relative overflow-hidden">
-      {/* Background Elements */}
-      <div className="absolute inset-0 bg-gradient-to-br from-blue-600/5 via-indigo-600/10 to-purple-600/5"></div>
-      <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-blue-400/10 rounded-full blur-3xl"></div>
-      <div className="absolute bottom-1/4 right-1/4 w-64 h-64 bg-indigo-400/10 rounded-full blur-3xl"></div>
-      
-      <div className="w-full max-w-md relative z-10">
-        
-        {/* Logo & Title */}
-        <div className="text-center mb-8 animate-fade-in">
-          <div className="w-20 h-20 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl animate-scale-in">
-            <MapPin className="w-10 h-10 text-white" />
+return (
+    <div className="min-h-screen bg-slate-50">
+      {/* Header */}
+      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-16">
+          <div className="text-center">
+            <div className="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
+              <MapPin className="w-8 h-8 text-blue-600" />
+            </div>
+            <h1 className="text-3xl font-semibold text-white mb-2">AutoRobotics Field Tracker</h1>
+            <p className="text-white/70 text-sm">Secure access to your field operations dashboard</p>
           </div>
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-slate-900 to-blue-800 bg-clip-text text-transparent mb-3">AutoRobotics</h1>
-          <p className="text-slate-600 text-lg">Field Force Tracker</p>
         </div>
+      </div>
 
-        {/* Login Form */}
-        <GlassCard className="p-8 animate-slide-up" gradient={true}>
-          <form onSubmit={handleSubmit} className="space-y-6">
-            
-            {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
-                <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
-                <p className="text-red-700 text-sm">{error}</p>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="email">Email Address</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="Enter your email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="h-12"
-              />
+      {/* Main Content */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-12 pb-12">
+        <div className="max-w-md mx-auto">
+          {/* Login Form */}
+          <Card className="bg-white/80 backdrop-blur-sm p-8 shadow-lg border border-slate-200/50 rounded-2xl">
+            <div className="text-center mb-6">
+              <h2 className="text-xl font-semibold text-slate-900 mb-2">
+                {isSignUp ? 'Create Account' : 'Welcome Back'}
+              </h2>
+              <p className="text-slate-600 text-sm">
+                {isSignUp ? 'Sign up to get started' : 'Sign in to access your dashboard'}
+              </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="h-12"
-              />
-            </div>
-
-            <EnhancedButton
-              type="submit"
-              loading={loading}
-              disabled={loading}
-              variant="primary"
-              size="lg"
-              icon={Building2}
-              className="w-full"
-            >
-              {loading ? 'Signing In...' : 'Sign In'}
-            </EnhancedButton>
-
-            {/* Google Sign In */}
-            {true && (
-              <>
-                <div className="relative">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-gray-300" />
+            <form onSubmit={handleSubmit} className="space-y-4">
+              
+              {successMessage && (
+                <div className="bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-xl p-4 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
+                    <AlertCircle className="w-4 h-4 text-green-600" />
                   </div>
-                  <div className="relative flex justify-center text-sm">
-                    <span className="px-2 bg-white text-gray-500">Or continue with</span>
-                  </div>
+                  <p className="text-green-700 text-sm">{successMessage}</p>
                 </div>
+              )}
 
+              {error && (
+                <div className="bg-gradient-to-r from-red-50 to-pink-50 border border-red-200 rounded-xl p-4 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                    <AlertCircle className="w-4 h-4 text-red-600" />
+                  </div>
+                  <p className="text-red-700 text-sm">{error}</p>
+                </div>
+              )}
+
+              {isSignUp && (
+                <div className="space-y-2">
+                  <Label htmlFor="name" className="text-slate-700 font-medium">Full Name</Label>
+                  <Input
+                    id="name"
+                    type="text"
+                    placeholder="Enter your full name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    className="h-10 rounded-lg border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="email" className="text-slate-700 font-medium">Email Address</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="Enter your email address"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="h-10 rounded-lg border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="password" className="text-slate-700 font-medium">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder={isSignUp ? "Create a password (min 8 characters)" : "Enter your password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="h-10 rounded-lg border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+
+              {isSignUp && (
+                <div className="space-y-2">
+                  <Label htmlFor="confirmPassword" className="text-slate-700 font-medium">Confirm Password</Label>
+                  <Input
+                    id="confirmPassword"
+                    type="password"
+                    placeholder="Confirm your password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    className="h-10 rounded-lg border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    {isSignUp ? 'Creating Account...' : 'Signing In...'}
+                  </>
+                ) : (
+                  <>
+                    {isSignUp ? 'Create Account' : 'Sign In'}
+                  </>
+                )}
+              </Button>
+
+              <div className="text-center pt-4">
                 <button
                   type="button"
-                  onClick={handleGoogleSignIn}
-                  className="w-full flex items-center justify-center px-4 py-3 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors"
+                  onClick={() => {
+                    setIsSignUp(!isSignUp);
+                    setError('');
+                    setSuccessMessage('');
+                  }}
+                  className="text-blue-600 hover:text-blue-700 text-sm font-medium"
                 >
-                  <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                  </svg>
-                  Continue with Google
+                  {isSignUp ? 'Already have an account? Sign in' : "Don't have an account? Sign up"}
                 </button>
-              </>
-            )}
-
-            {/* Demo Login */}
-            <div className="text-center">
-              <p className="text-slate-500 text-sm mb-3">Demo Accounts</p>
-              <div className="space-y-2">
-                <EnhancedButton
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={() => handleDemoLogin('employee1')}
-                  className="w-full text-sm"
-                >
-                  Sales Executive - Rajesh (Western)
-                </EnhancedButton>
-                <EnhancedButton
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={() => handleDemoLogin('employee2')}
-                  className="w-full text-sm"
-                >
-                  Sales Executive - Priya (Northern)
-                </EnhancedButton>
-                <EnhancedButton
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  onClick={() => handleDemoLogin('admin')}
-                  className="w-full text-sm"
-                >
-                  Admin Dashboard Access
-                </EnhancedButton>
               </div>
-            </div>
 
-          </form>
-        </GlassCard>
 
-        {/* Footer */}
-        <div className="text-center mt-8">
-          <p className="text-slate-400 text-sm">
-            Secure field team tracking for automotive industry
-          </p>
+
+
+
+            </form>
+          </Card>
+
+          {/* Footer */}
+          <div className="text-center mt-8">
+            <p className="text-slate-500 text-sm">
+              Secure field team tracking for automotive industry
+            </p>
+          </div>
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@ export const createPageUrl = (pageName, params = '') => {
   const routes = {
     'Home': '/',
     'EmployeeDashboard': '/employee-dashboard',
-    'AdminDashboard': '/admin-dashboard',
+    'AdminDashboard': '/team-dashboard',
     'Customers': '/customers',
     'MyVisits': '/my-visits',
     'NewVisit': '/new-visit',
@@ -12,5 +12,8 @@ export const createPageUrl = (pageName, params = '') => {
   };
   
   const basePath = routes[pageName] || '/';
-  return params ? `${basePath}?${params}` : basePath;
+  if (params) {
+    return `${basePath}?${params}`;
+  }
+  return basePath;
 };

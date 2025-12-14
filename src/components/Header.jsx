@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useSupabase } from '../context/SupabaseContext.jsx';
 import { Button } from "@/components/ui/button.jsx";
-import { LogOut, User, Menu, X, Home, MapPin, Users, History, Plus, LayoutDashboard } from "lucide-react";
+import { User, Menu, X, Home, MapPin, Users, History, Plus, LayoutDashboard } from "lucide-react";
 import { useNavigate } from 'react-router-dom';
+import LogoutButton from './LogoutButton.jsx';
 
 export default function Header() {
-  const { user, logout } = useSupabase();
+  const { user } = useSupabase();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
@@ -15,15 +16,11 @@ export default function Header() {
     if (hour < 17) return 'Good afternoon';
     return 'Good evening';
   })();
-  const formattedDate = new Intl.DateTimeFormat('en-IN', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date());
-
-  const handleLogout = () => {
-    logout();
-  };
+  const formattedDate = new Intl.DateTimeFormat('en-IN', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date());
 
   const navItems = [
     ...((!user?.role || user?.role === 'employee') ? [{ label: 'Employee Dashboard', path: '/employee-dashboard', icon: LayoutDashboard }] : []),
-    ...(user?.role === 'admin' ? [{ label: 'Admin Dashboard', path: '/admin-dashboard', icon: Home }] : []),
+    ...(user?.role === 'admin' ? [{ label: 'Team Dashboard', path: '/team-dashboard', icon: Home }] : []),
     { label: 'Customers', path: '/customers', icon: Users },
     { label: 'Profile', path: '/profile', icon: User },
     ...(user?.role !== 'admin' ? [{ label: 'Visit History', path: '/my-visits', icon: History }] : [])
@@ -56,15 +53,11 @@ export default function Header() {
                 {item.label}
               </Button>
             ))}
-            <Button 
+            <LogoutButton 
               variant="outline" 
               size="sm" 
               className="border-slate-300 text-white hover:text-slate-200"
-              onClick={handleLogout}
-            >
-              <LogOut className="w-4 h-4 mr-1" />
-              Logout
-            </Button>
+            />
           </div>
 
           {/* Mobile hamburger */}
@@ -85,14 +78,16 @@ export default function Header() {
                     <MenuItem icon={LayoutDashboard} label="Employee Dashboard" onClick={() => { navigate('/employee-dashboard'); setOpen(false); }} />
                   )}
                   {user?.role === 'admin' && (
-                    <MenuItem icon={Home} label="Admin Dashboard" onClick={() => { navigate('/admin-dashboard'); setOpen(false); }} />
+                    <MenuItem icon={Home} label="Team Dashboard" onClick={() => { navigate('/team-dashboard'); setOpen(false); }} />
                   )}
                   <MenuItem icon={Users} label="Customers" onClick={() => { navigate('/customers'); setOpen(false); }} />
                   <MenuItem icon={User} label="Profile" onClick={() => { navigate('/profile'); setOpen(false); }} />
                   {user?.role !== 'admin' && (
                     <MenuItem icon={History} label="Visit History" onClick={() => { navigate('/my-visits'); setOpen(false); }} />
                   )}
-                  <MenuItem icon={LogOut} label="Logout" onClick={() => { handleLogout(); setOpen(false); }} danger />
+                  <div onClick={() => setOpen(false)}>
+                    <LogoutButton variant="ghost" className="w-full justify-start text-red-600 hover:bg-red-50" showText={true} />
+                  </div>
                 </div>
               </div>
             )}

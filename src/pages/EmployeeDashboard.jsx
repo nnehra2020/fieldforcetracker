@@ -1,12 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSupabase } from '../context/SupabaseContext.jsx';
 import { Button } from "@/components/ui/button.jsx";
 import { Card } from "@/components/ui/card.jsx";
 import { Badge } from "@/components/ui/badge.jsx";
 import { LogIn, LogOut, MapPin, Building2, Plus, Clock, Calendar, Users, ArrowRight } from "lucide-react";
-import { format } from "date-fns";
+import { format } from 'date-fns';
 import { Link, useNavigate } from "react-router-dom";
 import LocationCapture from "@/components/LocationCapture.jsx";
+import NewVisitModal from "@/components/NewVisitModal.jsx";
+import CompleteVisitModal from "@/components/CompleteVisitModal.jsx";
+import LogoutButton from "@/components/LogoutButton.jsx";
+import { formatLocalTime, formatDateTime } from '../utils/dateUtils.js';
 
 export default function EmployeeDashboard() {
   const { user, checkIn, checkOut, getTodayAttendance, getTodayVisits, customers, loading } = useSupabase();
@@ -17,6 +21,9 @@ export default function EmployeeDashboard() {
   const [nearbyCustomers, setNearbyCustomers] = useState([]);
   const [currentLocation, setCurrentLocation] = useState(null);
   const [locationError, setLocationError] = useState(null);
+  const [showNewVisitModal, setShowNewVisitModal] = useState(false);
+  const [showCompleteVisitModal, setShowCompleteVisitModal] = useState(false);
+  const [selectedVisitId, setSelectedVisitId] = useState(null);
   
   if (loading || !user) {
     return (
@@ -33,10 +40,24 @@ export default function EmployeeDashboard() {
     loadData();
   }, [user]);
   
+  const calculateDistance = (lat1, lon1, lat2, lon2) => {
+    const R = 6371e3;
+    const φ1 = lat1 * Math.PI/180;
+    const φ2 = lat2 * Math.PI/180;
+    const Δφ = (lat2 - lat1) * Math.PI/180;
+    const Δλ = (lon2 - lon1) * Math.PI/180;
+    const a = Math.sin(Δφ/2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ/2) ** 2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return Math.round(R * c);
+  };
+
   useEffect(() => {
     if (!customers?.length) return;
-    navigator.geolocation.getCurrentPosition(
+    
+    let isMounted = true;
+    const watchId = navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (!isMounted) return;
         const loc = {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
@@ -44,20 +65,14 @@ export default function EmployeeDashboard() {
         };
         setCurrentLocation(loc);
         setLocationError(null);
-        const R = 6371e3;
-        const MAX_DISTANCE = 10000; // 10 km radius for "nearby"
+        
+        const MAX_DISTANCE = 10000;
         const nearby = customers
           .map((customer) => {
             const custLat = Number(customer.latitude);
             const custLon = Number(customer.longitude);
             if (Number.isNaN(custLat) || Number.isNaN(custLon)) return { ...customer, distance: Infinity };
-            const φ1 = custLat * Math.PI/180;
-            const φ2 = loc.latitude * Math.PI/180;
-            const Δφ = (loc.latitude - custLat) * Math.PI/180;
-            const Δλ = (loc.longitude - custLon) * Math.PI/180;
-            const a = Math.sin(Δφ/2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ/2) ** 2;
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-            const distance = Math.round(R * c);
+            const distance = calculateDistance(custLat, custLon, loc.latitude, loc.longitude);
             return { ...customer, distance };
           })
           .filter(c => Number.isFinite(c.distance) && c.distance <= MAX_DISTANCE)
@@ -66,20 +81,30 @@ export default function EmployeeDashboard() {
         setNearbyCustomers(nearby);
       },
       (err) => {
+        if (!isMounted) return;
         setLocationError(err?.message || 'Location permission denied');
         setNearbyCustomers([]);
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
     );
+
+    return () => {
+      isMounted = false;
+    };
   }, [customers]);
 
   const loadData = async () => {
-    setAttendanceLoading(true);
-    const todayAttendance = await getTodayAttendance();
-    const todayVisits = await getTodayVisits();
-    setAttendance(todayAttendance);
-    setVisits(todayVisits);
-    setAttendanceLoading(false);
+    try {
+      setAttendanceLoading(true);
+      const todayAttendance = await getTodayAttendance();
+      const todayVisits = await getTodayVisits();
+      setAttendance(todayAttendance);
+      setVisits(todayVisits);
+    } catch (error) {
+      console.error('Failed to load dashboard data:', error);
+    } finally {
+      setAttendanceLoading(false);
+    }
   };
   const [showCheckIn, setShowCheckIn] = useState(false);
   const [showCheckOut, setShowCheckOut] = useState(false);
@@ -103,8 +128,7 @@ export default function EmployeeDashboard() {
     weekday: 'long',
     day: '2-digit',
     month: 'long',
-    year: 'numeric',
-    timeZone: 'Asia/Kolkata'
+    year: 'numeric'
   }).format(new Date());
 
   const handleCheckIn = async (locationData) => {
@@ -120,21 +144,43 @@ export default function EmployeeDashboard() {
       loadData();
     }
   };
-  const displayName = user?.full_name || user?.name || user?.email || 'Team Member';
+  const sanitizeText = (text) => {
+    if (!text) return '';
+    return String(text).replace(/[<>"'&]/g, (match) => {
+      const entities = { '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;', '&': '&amp;' };
+      return entities[match];
+    });
+  };
+
+  const displayName = sanitizeText(user?.full_name || user?.name || user?.email || 'Team Member');
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-12">
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-300">{greeting}</p>
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <h1 className="text-2xl font-semibold text-white">{displayName}</h1>
-              <p className="text-sm text-slate-200">Welcome back</p>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center">
+                <span className="text-lg font-semibold text-white">{displayName?.charAt(0) || 'U'}</span>
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-[0.2em] text-white/70">{greeting}</p>
+                <h1 className="text-xl font-semibold text-white">{displayName}</h1>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-white text-sm">
-              <Calendar className="w-4 h-4" />
-              <span className="text-slate-100">{currentDateLabel}</span>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="flex items-center gap-2 text-sm">
+                  <Calendar className="w-4 h-4 text-white" />
+                  <span className="text-white">{format(new Date(), 'MMM dd')}</span>
+                </div>
+                <p className="text-xs text-white/70">{sanitizeText(user?.territory) || 'Territory'}</p>
+              </div>
+              <LogoutButton 
+                variant="outline" 
+                size="sm" 
+                className="border-white/30 text-white hover:bg-white/10"
+              />
             </div>
           </div>
         </div>
@@ -146,62 +192,102 @@ export default function EmployeeDashboard() {
         {/* Attendance Card */}
         <Card className="card-surface shadow-xl rounded-2xl overflow-hidden">
           <div className="p-6">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-6">
               <div>
-                <p className="text-xs uppercase tracking-wide text-slate-500">Today's Status</p>
-                <h3 className="text-lg font-semibold text-slate-900">Attendance</h3>
+                <div className="flex items-center gap-2 mb-1">
+                  <Clock className="w-5 h-5 text-slate-600" />
+                  <h3 className="text-lg font-semibold text-slate-900">Today's Attendance</h3>
+                </div>
+                <p className="text-sm text-slate-500">{format(new Date(), 'EEEE, MMMM dd, yyyy')}</p>
               </div>
-              <Badge className={isCheckedIn ? 'bg-emerald-100 text-emerald-700' : attendance?.check_out_time ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-700'}>
-                {isCheckedIn ? (
-                  <span className="flex items-center gap-2"><span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" /> Active</span>
-                ) : attendance?.check_out_time ? 'Day Complete' : 'Not Started'}
-              </Badge>
+              <div className="text-right">
+                <Badge className={`text-sm px-3 py-1 ${
+                  isCheckedIn ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' : 
+                  attendance?.check_out_time ? 'bg-blue-100 text-blue-700 border border-blue-200' : 
+                  'bg-amber-100 text-amber-700 border border-amber-200'
+                }`}>
+                  {isCheckedIn ? (
+                    <span className="flex items-center gap-2 text-white">
+                      <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" /> 
+                      Active
+                    </span>
+                  ) : attendance?.check_out_time ? 'Completed' : 'Pending'}
+                </Badge>
+                <p className="text-xs text-slate-500 mt-1">
+                  {todayVisits.length} visit{todayVisits.length === 1 ? '' : 's'} today
+                </p>
+              </div>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-4 mb-3">
-              <div className="bg-slate-50 rounded-xl p-4">
-                <div className="flex items-center gap-2 text-emerald-600 text-sm font-semibold mb-1">
-                  <LogIn className="w-4 h-4" />
-                  Check In
+            <div className="grid sm:grid-cols-2 gap-4 mb-4">
+              <div className={`rounded-xl p-5 border-2 transition-all ${
+                attendance?.check_in_time 
+                  ? 'bg-emerald-50 border-emerald-200' 
+                  : 'bg-slate-50 border-slate-200'
+              }`}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <div className={`p-2 rounded-lg ${
+                      attendance?.check_in_time ? 'bg-emerald-100' : 'bg-slate-100'
+                    }`}>
+                      <LogIn className={`w-4 h-4 ${
+                        attendance?.check_in_time ? 'text-emerald-600' : 'text-slate-400'
+                      }`} />
+                    </div>
+                    <span className="text-sm font-medium text-slate-700">Check In</span>
+                  </div>
+                  {attendance?.check_in_time && (
+                    <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full">
+                      Completed
+                    </span>
+                  )}
                 </div>
-                <p className="text-2xl font-bold text-slate-900">
-                  {attendance?.check_in_time ? format(new Date(attendance.check_in_time), "hh:mm a") : "--"}
+                <p className="text-2xl font-bold text-slate-900 mb-2">
+                  {formatLocalTime(attendance?.check_in_time)}
                 </p>
                 {attendance?.check_in_address && (
-                  <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                    <MapPin className="w-3 h-3" />
-                    <span className="line-clamp-2">{attendance.check_in_address}</span>
+                  <p className="text-xs text-slate-600 flex items-start gap-1">
+                    <MapPin className="w-3 h-3 mt-0.5 flex-shrink-0" />
+                    <span className="line-clamp-2">{sanitizeText(attendance.check_in_address)}</span>
                   </p>
                 )}
               </div>
 
-              <div className="bg-slate-50 rounded-xl p-4">
-                <div className="flex items-center gap-2 text-rose-600 text-sm font-semibold mb-1">
-                  <LogOut className="w-4 h-4" />
-                  Check Out
+              <div className={`rounded-xl p-5 border-2 transition-all ${
+                attendance?.check_out_time 
+                  ? 'bg-blue-50 border-blue-200' 
+                  : 'bg-slate-50 border-slate-200'
+              }`}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <div className={`p-2 rounded-lg ${
+                      attendance?.check_out_time ? 'bg-blue-100' : 'bg-slate-100'
+                    }`}>
+                      <LogOut className={`w-4 h-4 ${
+                        attendance?.check_out_time ? 'text-blue-600' : 'text-slate-400'
+                      }`} />
+                    </div>
+                    <span className="text-sm font-medium text-slate-700">Check Out</span>
+                  </div>
+                  {attendance?.check_out_time && (
+                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">
+                      Completed
+                    </span>
+                  )}
                 </div>
-                <p className="text-2xl font-bold text-slate-900">
-                  {attendance?.check_out_time ? format(new Date(attendance.check_out_time), "hh:mm a") : "--"}
+                <p className="text-2xl font-bold text-slate-900 mb-2">
+                  {formatLocalTime(attendance?.check_out_time)}
                 </p>
                 {attendance?.check_out_address && (
-                  <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                    <MapPin className="w-3 h-3" />
+                  <p className="text-xs text-slate-600 flex items-start gap-1">
+                    <MapPin className="w-3 h-3 mt-0.5 flex-shrink-0" />
                     <span className="line-clamp-2">{attendance.check_out_address}</span>
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-sm text-slate-500">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4" />
-                <span>{todayVisits.length} visit{todayVisits.length === 1 ? '' : 's'} today</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-slate-400" />
-                <span>{user?.territory || 'Assigned territory'}</span>
-              </div>
-            </div>
+
           </div>
 
           {/* Check In/Out Actions */}
@@ -223,7 +309,7 @@ export default function EmployeeDashboard() {
                           </div>
                           <LocationCapture 
                             onCapture={handleCheckIn}
-                            buttonText="Capture & Check In"
+                            buttonText="Check In"
                           />
                         </div>
                       ) : (
@@ -250,7 +336,7 @@ export default function EmployeeDashboard() {
                           </div>
                           <LocationCapture 
                             onCapture={handleCheckOut}
-                            buttonText="Capture & Check Out"
+                            buttonText="Check Out"
                           />
                         </div>
                       ) : (
@@ -273,7 +359,7 @@ export default function EmployeeDashboard() {
         {/* New Visit CTA */}
         {isCheckedIn && (
           <button
-            onClick={() => navigate('/new-visit')}
+            onClick={() => setShowNewVisitModal(true)}
             className="w-full rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-left shadow-lg hover:shadow-xl transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
           >
             <div className="px-5 py-4 flex items-center justify-between text-white">
@@ -310,7 +396,7 @@ export default function EmployeeDashboard() {
               </div>
               <p className="text-slate-500">No visits logged today</p>
               {isCheckedIn && (
-                <Button onClick={() => navigate('/new-visit')} variant="outline" className="mt-4">
+                <Button onClick={() => setShowNewVisitModal(true)} variant="outline" className="mt-4">
                   <Plus className="w-4 h-4 mr-2" />
                   Add First Visit
                 </Button>
@@ -326,7 +412,10 @@ export default function EmployeeDashboard() {
                   </div>
                   <div className="space-y-3">
                     {inProgressVisits.map(visit => (
-                      <VisitCard key={visit.id} visit={visit} onClick={() => navigate(`/visit/${visit.id}`)} />
+                      <VisitCard key={visit.id} visit={visit} onClick={() => {
+                        setSelectedVisitId(visit.id);
+                        setShowCompleteVisitModal(true);
+                      }} />
                     ))}
                   </div>
                 </div>
@@ -340,7 +429,10 @@ export default function EmployeeDashboard() {
                   </div>
                   <div className="space-y-3">
                     {completedVisits.map(visit => (
-                      <VisitCard key={visit.id} visit={visit} onClick={() => navigate(`/visit/${visit.id}`)} />
+                      <VisitCard key={visit.id} visit={visit} onClick={() => {
+                        setSelectedVisitId(visit.id);
+                        setShowCompleteVisitModal(true);
+                      }} />
                     ))}
                   </div>
                 </div>
@@ -375,49 +467,95 @@ export default function EmployeeDashboard() {
           </Link>
         </div>
 
+        {/* New Visit Modal */}
+        <NewVisitModal 
+          isOpen={showNewVisitModal}
+          onClose={() => setShowNewVisitModal(false)}
+          onSuccess={loadData}
+        />
+
+        {/* Complete Visit Modal */}
+        <CompleteVisitModal 
+          isOpen={showCompleteVisitModal}
+          onClose={() => {
+            setShowCompleteVisitModal(false);
+            setSelectedVisitId(null);
+          }}
+          onSuccess={loadData}
+          visitId={selectedVisitId}
+        />
+
       </div>
     </div>
   );
 }
 
 function VisitCard({ visit, onClick }) {
+  const isCompleted = visit.status === 'completed';
+  
+  const sanitizeText = (text) => {
+    if (!text) return '';
+    return String(text).replace(/[<>"'&]/g, (match) => {
+      const entities = { '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;', '&': '&amp;' };
+      return entities[match];
+    });
+  };
+  
   return (
     <Card
-      className="p-4 border border-slate-100 shadow-sm rounded-xl hover:shadow-md transition cursor-pointer"
+      className="p-4 border border-slate-200 shadow-sm rounded-xl hover:shadow-xl hover:border-blue-300 transition-all duration-300 cursor-pointer group transform hover:scale-[1.02] hover:-translate-y-1"
       onClick={onClick}
     >
-      <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-          <Building2 className="w-5 h-5 text-blue-600" />
+      <div className="flex items-start gap-4">
+        <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-300 group-hover:scale-110 ${
+          isCompleted ? 'bg-emerald-100 group-hover:bg-emerald-200 group-hover:shadow-lg' : 'bg-amber-100 group-hover:bg-amber-200 group-hover:shadow-lg'
+        }`}>
+          <Building2 className={`w-6 h-6 ${
+            isCompleted ? 'text-emerald-600' : 'text-amber-600'
+          }`} />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h4 className="font-semibold text-slate-900">{visit.customers?.name || 'Customer'}</h4>
-              <p className="text-xs text-slate-500 flex items-center gap-1">
+          <div className="flex items-start justify-between gap-3 mb-2">
+            <div className="min-w-0 flex-1">
+              <h4 className="font-semibold text-slate-900 truncate group-hover:text-blue-600 transition-all duration-300">
+                {sanitizeText(visit.customers?.name) || 'Customer'}
+              </h4>
+              <p className="text-sm text-slate-500 flex items-center gap-1 mt-1">
                 <Clock className="w-3 h-3" />
-                {format(new Date(visit.created_at), "dd MMM yyyy, hh:mm a")}
+                {formatDateTime(visit.created_at)}
               </p>
             </div>
-                        <div className="flex flex-wrap gap-2 justify-end">
-                          <Badge className={`${visit.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'} text-xs`}>
-                            {visit.status === 'completed' ? 'Completed' : 'In Progress'}
-                          </Badge>
-                        </div>
-                      </div>
+            <Badge className={`text-xs px-2 py-1 transition-all duration-300 group-hover:scale-105 ${
+              isCompleted 
+                ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 group-hover:bg-emerald-200' 
+                : 'bg-amber-100 text-amber-700 border border-amber-200 group-hover:bg-amber-200'
+            }`}>
+              {isCompleted ? 'Completed' : 'In Progress'}
+            </Badge>
+          </div>
 
-          <div className="flex flex-wrap gap-2 mt-2 text-xs text-slate-600">
+          <div className="flex flex-wrap gap-2 text-xs">
             {visit.visit_type && (
-              <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded-md">{visit.visit_type}</span>
+              <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded-md border border-blue-100">
+                {visit.visit_type}
+              </span>
             )}
             {visit.visit_outcome && (
-              <span className="bg-slate-100 text-slate-700 px-2 py-1 rounded-md">Outcome: {visit.visit_outcome}</span>
+              <span className="bg-slate-100 text-slate-700 px-2 py-1 rounded-md border border-slate-200">
+                {visit.visit_outcome}
+              </span>
             )}
-                        
-                      </div>
+            {visit.order_value && !isNaN(Number(visit.order_value)) && (
+              <span className="bg-green-50 text-green-700 px-2 py-1 rounded-md border border-green-100">
+                ₹{Number(visit.order_value).toLocaleString('en-IN')}
+              </span>
+            )}
+          </div>
 
           {visit.notes && (
-            <p className="text-sm text-slate-600 mt-2 line-clamp-2">{visit.notes}</p>
+            <p className="text-sm text-slate-600 mt-3 line-clamp-2 leading-relaxed">
+              {sanitizeText(visit.notes)}
+            </p>
           )}
         </div>
       </div>

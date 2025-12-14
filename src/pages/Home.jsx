@@ -18,7 +18,7 @@ export default function Home() {
   }
 
   if (user.role === 'admin') {
-    return <Navigate to="/admin-dashboard" replace />;
+    return <Navigate to="/team-dashboard" replace />;
   }
   
   return <Navigate to="/" replace />;

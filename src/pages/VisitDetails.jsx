@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useSupabase } from "../context/SupabaseContext.jsx";
 import CameraCapture from "@/components/CameraCapture.jsx";
 import { format } from "date-fns";
+import { formatDateTime } from '../utils/dateUtils.js';
 
 export default function VisitDetails() {
   const navigate = useNavigate();
@@ -77,6 +78,20 @@ export default function VisitDetails() {
     }
   };
 
+  const handlePhotoCapture = (data) => {
+    setCheckoutData(data);
+    setShowCompleteButton(true);
+  };
+
+  const handleRetakePhoto = () => {
+    setCheckoutData(null);
+    setShowCompleteButton(false);
+  };
+
+  const handleNotesChange = (e) => {
+    setVisit((prev) => ({ ...prev, notes: e.target.value }));
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
@@ -94,7 +109,7 @@ export default function VisitDetails() {
               <h1 className="text-2xl font-semibold text-white">Complete Visit</h1>
               {visit && (
                 <p className="text-sm text-white/80">
-                  {visit.customers?.name || 'Customer'} • {format(new Date(visit.created_at), 'dd MMM yyyy, hh:mm a')}
+                  {visit.customers?.name || 'Customer'} • {formatDateTime(visit.created_at)}
                 </p>
               )}
             </div>
@@ -157,13 +172,13 @@ export default function VisitDetails() {
               ) : (
                 <div className="space-y-3">
                   <div className="space-y-1">
-                    <label className="text-xs text-slate-500">Purpose</label>
+                    <span className="text-xs text-slate-500">Purpose</span>
                     <p className="text-sm font-medium text-slate-800 px-1">
                       {visit.visit_purpose || '—'}
                     </p>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-slate-500">Outcome</label>
+                    <span className="text-xs text-slate-500">Outcome</span>
                     <select
                       value={outcome}
                       onChange={(e) => setOutcome(e.target.value)}
@@ -178,10 +193,10 @@ export default function VisitDetails() {
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs text-slate-500">Notes</label>
+                    <span className="text-xs text-slate-500">Notes</span>
                     <textarea
                       value={visit.notes || ''}
-                      onChange={(e) => setVisit((prev) => ({ ...prev, notes: e.target.value }))}
+                      onChange={handleNotesChange}
                       className="w-full min-h-[96px] px-3 py-2 border border-slate-300 rounded-md bg-white text-sm"
                       placeholder="Summary, next steps, blockers..."
                     />
@@ -197,42 +212,42 @@ export default function VisitDetails() {
                       {savingNotes ? 'Saving...' : 'Save Notes'}
                     </Button>
                   </div>
-                <div className="space-y-2">
-                  <p className="text-sm font-semibold text-slate-800">Checkout Photo</p>
-                  <p className="text-xs text-slate-500">Checkout photo is required to finish.</p>
-                  {!checkoutData ? (
-                    <CameraCapture
-                      onCapture={(data) => { setCheckoutData(data); setShowCompleteButton(true); }}
-                      buttonText="Take Photo"
-                      required
-                      disabled={!outcome}
-                    />
-                  ) : (
-                    <div className="flex items-center justify-between bg-emerald-50 text-emerald-800 px-3 py-2 rounded-lg border border-emerald-100">
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold text-slate-800">Checkout Photo</p>
+                    <p className="text-xs text-slate-500">Checkout photo is required to finish.</p>
+                    {!checkoutData ? (
+                      <CameraCapture
+                        onCapture={handlePhotoCapture}
+                        buttonText="Take Photo"
+                        required
+                        disabled={!outcome}
+                      />
+                    ) : (
+                      <div className="flex items-center justify-between bg-emerald-50 text-emerald-800 px-3 py-2 rounded-lg border border-emerald-100">
                         <span className="text-sm font-medium">Photo captured</span>
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           className="border-emerald-200 text-emerald-800"
-                          onClick={() => { setCheckoutData(null); setShowCompleteButton(false); }}
+                          onClick={handleRetakePhoto}
                         >
                           Retake
                         </Button>
                       </div>
                     )}
+                  </div>
+                  {showCompleteButton && (
+                    <Button
+                      onClick={handleComplete}
+                      className="w-full bg-blue-600 hover:bg-blue-700"
+                      disabled={saving || !canComplete}
+                    >
+                      {saving ? 'Saving...' : 'Complete Visit'}
+                    </Button>
+                  )}
                 </div>
-                {showCompleteButton && (
-                  <Button
-                    onClick={handleComplete}
-                    className="w-full bg-blue-600 hover:bg-blue-700"
-                    disabled={saving || !canComplete}
-                  >
-                    {saving ? 'Saving...' : 'Complete Visit'}
-                  </Button>
-                )}
-              </div>
-            )}
+              )}
             </Card>
           </>
         ) : (

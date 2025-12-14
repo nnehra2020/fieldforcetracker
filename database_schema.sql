@@ -3,9 +3,20 @@ CREATE TABLE users (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   email VARCHAR UNIQUE NOT NULL,
   name VARCHAR NOT NULL,
+  phone VARCHAR,
   role VARCHAR DEFAULT 'employee',
   territory VARCHAR,
-  employee_id VARCHAR,
+  department VARCHAR,
+  designation VARCHAR,
+  employee_id VARCHAR UNIQUE,
+  manager_email VARCHAR,
+  joining_date DATE,
+  salary NUMERIC(10, 2),
+  address TEXT,
+  is_active BOOLEAN DEFAULT true,
+  created_by VARCHAR,
+  last_login TIMESTAMP,
+  auth_provider VARCHAR DEFAULT 'email',
   created_at TIMESTAMP DEFAULT NOW()
 );
 

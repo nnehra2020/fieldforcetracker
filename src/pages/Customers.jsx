@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSupabase } from '../context/SupabaseContext.jsx';
 import { Card } from "@/components/ui/card.jsx";
-import { Building2, Phone, MapPin, ArrowLeft, Plus, Mail, User as UserIcon, Navigation, X, Edit, Trash2, Home } from "lucide-react";
-import { EnhancedButton } from "@/components/ui/enhanced-button.jsx";
+import { Building2, Phone, MapPin, ArrowLeft, Plus, Mail, User as UserIcon, Navigation, X, Edit, Trash2, Search, Home } from "lucide-react";
 import { Button } from "@/components/ui/button.jsx";
 import { useNavigate, useLocation } from 'react-router-dom';
 import ClientFormModal from "@/components/ClientFormModal.jsx";
@@ -13,9 +12,17 @@ const WhatsAppIcon = ({ className = '' }) => (
   </svg>
 );
 
+const normalizePhoneNumber = (raw) => {
+  if (!raw) return null;
+  const digits = raw.replace(/[^\d]/g, '');
+  if (digits.length < 10) return null;
+  return digits.startsWith('91') ? digits : `91${digits}`.slice(-12);
+};
+
 const formatPhone = (raw) => {
   if (!raw) return '';
   const digits = raw.replace(/[^\d]/g, '');
+  if (digits.length < 10) return raw;
   if (digits.length === 10) return `+91 ${digits.slice(0,5)} ${digits.slice(5)}`;
   if (digits.length === 12 && digits.startsWith('91')) return `+${digits.slice(0,2)} ${digits.slice(2,7)} ${digits.slice(7)}`;
   if (digits.length === 13 && digits.startsWith('091')) return `+${digits.slice(1,3)} ${digits.slice(3,8)} ${digits.slice(8)}`;
@@ -23,11 +30,8 @@ const formatPhone = (raw) => {
 };
 
 const buildWhatsAppLink = (raw) => {
-  if (!raw) return null;
-  const digits = raw.replace(/[^\d]/g, '');
-  if (!digits) return null;
-  const number = digits.startsWith('91') ? digits : `91${digits}`.slice(-12);
-  return `https://wa.me/${number}`;
+  const number = normalizePhoneNumber(raw);
+  return number ? `https://wa.me/${number}` : null;
 };
 
 const formatCityLine = (customer) => {
@@ -39,10 +43,8 @@ const formatCityLine = (customer) => {
 };
 
 const telHref = (raw) => {
-  if (!raw) return null;
-  const digits = raw.replace(/[^\d]/g, '');
-  if (!digits) return null;
-  return `tel:+${digits.startsWith('91') ? digits : `91${digits}`.slice(-12)}`;
+  const number = normalizePhoneNumber(raw);
+  return number ? `tel:+${number}` : null;
 };
 
 const hasCoords = (customer) => {
@@ -77,6 +79,7 @@ export default function Customers() {
   const navigate = useNavigate();
   const location = useLocation();
   const [selectedCity, setSelectedCity] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [actionError, setActionError] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -115,9 +118,24 @@ export default function Customers() {
   }, [groupedByCity]);
 
   const filteredEntries = useMemo(() => {
-    return Object.entries(groupedByCity)
+    let entries = Object.entries(groupedByCity)
       .filter(([city]) => selectedCity === 'all' || city === selectedCity);
-  }, [groupedByCity, selectedCity]);
+    
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      entries = entries.map(([city, customers]) => [
+        city,
+        customers.filter(customer => 
+          customer.name?.toLowerCase().includes(query) ||
+          customer.type?.toLowerCase().includes(query) ||
+          customer.phone?.includes(query) ||
+          customer.email?.toLowerCase().includes(query)
+        )
+      ]).filter(([, customers]) => customers.length > 0);
+    }
+    
+    return entries;
+  }, [groupedByCity, selectedCity, searchQuery]);
 
   useEffect(() => {
     if (customers && customers.length > 0 && filteredEntries.length === 0 && selectedCity !== 'all') {
@@ -203,12 +221,10 @@ export default function Customers() {
     }
   };
 
-  const backPath = user?.role === 'admin' ? '/admin-dashboard' : '/employee-dashboard';
+  const backPath = user?.role === 'admin' ? '/admin-home' : '/employee-dashboard';
 
   const handleDeleteSelected = async () => {
     if (!selectedCustomer) return;
-    const ok = window.confirm('Delete this customer? This will remove related visits.');
-    if (!ok) return;
     try {
       setActionError('');
       await deleteCustomer(selectedCustomer.id);
@@ -221,28 +237,43 @@ export default function Customers() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-12">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => navigate('/admin-home')}
-                className="text-white hover:bg-white/10"
-              >
-                <Home className="w-5 h-5" />
-              </Button>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-16">
+          <div className="flex items-center gap-3 mb-6">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => navigate(backPath)}
+              className="text-white hover:bg-white/10 transition-colors duration-200"
+            >
+              {user?.role === 'admin' ? <Home className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
+            </Button>
+            <div>
               <h1 className="text-2xl font-semibold text-white">Customers</h1>
+              <p className="text-white/70 text-sm mt-1">{customers?.length || 0} clients • Quick access to contact info</p>
             </div>
-            <div className="flex items-center gap-3 flex-wrap justify-end">
+          </div>
+
+          {/* Filters */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-white/50" />
+              <input
+                type="text"
+                placeholder="Search customers by name, type, phone, or email..."
+                className="w-full h-10 pl-10 pr-4 rounded-lg border border-white/30 bg-white/10 text-white placeholder-white/50 text-sm focus:outline-none focus:ring-2 focus:ring-white/30 transition-all duration-200"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <div className="flex items-center gap-2">
               {user?.role === 'admin' && (
                 <select
                   value={selectedCity}
                   onChange={(e) => setSelectedCity(e.target.value)}
-                  className="h-10 px-3 rounded-lg border border-slate-200 text-sm text-slate-700 bg-white shadow-sm"
+                  className="h-10 px-3 rounded-lg border border-white/30 bg-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-white/30 transition-all duration-200"
                 >
                   {cityOptions.map(city => (
-                    <option key={city} value={city}>
+                    <option key={city} value={city} className="text-slate-900">
                       {city === 'all' ? 'All cities' : city}
                     </option>
                   ))}
@@ -250,7 +281,7 @@ export default function Customers() {
               )}
               <Button 
                 size="sm"
-                className="bg-slate-900 hover:bg-slate-900 text-white border border-slate-900 shadow-sm"
+                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-4 py-2 rounded-lg transition-all duration-200 transform hover:scale-105"
                 onClick={() => {
                   setSelectedCustomer(null);
                   setEditingCustomer(null);
@@ -265,169 +296,22 @@ export default function Customers() {
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-12 mt-6">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-12 pb-12 space-y-6">
         {actionError && (
           <div className="mb-4 text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
             {actionError}
           </div>
         )}
 
-        {(!customers || customers.length === 0) ? (
-          <div className="text-center text-slate-600 py-10 bg-white rounded-xl shadow-sm border border-slate-100">
-            <h3 className="text-lg font-semibold text-slate-900 mb-4">No customers yet</h3>
-            <Button
-              className="bg-slate-900 hover:bg-slate-900 text-white border border-slate-900 shadow-sm"
-              onClick={() => setShowAddModal(true)}
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Add Client
-            </Button>
-          </div>
-        ) : user?.role === 'admin' ? (
-          filteredEntries.length === 0 ? (
-            <div className="text-center text-slate-600 py-12 bg-white rounded-xl shadow-sm border border-slate-100">
-              <h3 className="text-lg font-semibold text-slate-900 mb-4">No customers for this filter</h3>
-              <Button
-                className="bg-slate-900 hover:bg-slate-900 text-white border border-slate-900 shadow-sm"
-                onClick={() => {
-                  setSelectedCity('all');
-                  setShowAddModal(true);
-                }}
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Add Client
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {filteredEntries.map(([city, cityCustomers]) => (
-                <div key={city} className="space-y-3">
-                  <h3 className="text-lg font-semibold text-slate-900">{city}</h3>
-                  <div className="space-y-3">
-                    {cityCustomers.map(customer => (
-                    <Card
-                      key={customer.id}
-                      className="p-6 border border-slate-100 shadow-md hover:shadow-lg transition-all rounded-xl cursor-pointer"
-                      onClick={() => setSelectedCustomer(customer)}
-                    >
-                      <div className="flex items-start gap-4 relative">
-                        <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
-                          <Building2 className="w-6 h-6 text-blue-600" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <h3 className="font-semibold text-slate-800 text-lg mb-1 truncate">
-                                {customer.name}
-                              </h3>
-                              {/* location removed per request */}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className={`${customer.phone ? 'text-slate-700 border-slate-300 hover:bg-slate-50' : 'text-slate-400 border-slate-200 cursor-not-allowed'}`}
-                                disabled={!customer.phone}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  const href = telHref(customer.phone);
-                                  if (href) window.location.href = href;
-                                }}
-                              >
-                                <Phone className="w-4 h-4" />
-                                <span className="sr-only">Call</span>
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className={`${customer.phone ? 'text-slate-700 border-slate-300 hover:bg-slate-50' : 'text-slate-400 border-slate-200 cursor-not-allowed'}`}
-                                disabled={!customer.phone}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  const link = buildWhatsAppLink(customer.phone);
-                                  if (link) window.open(link, '_blank');
-                                }}
-                                title="WhatsApp"
-                              >
-                                <WhatsAppIcon className="w-4 h-4" />
-                                <span className="sr-only">WhatsApp</span>
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className={`${customer.address && customer.latitude && customer.longitude ? 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100' : 'text-slate-400 border-slate-200 cursor-not-allowed'}`}
-                                disabled={!customer.address || !customer.latitude || !customer.longitude}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  if (customer.latitude && customer.longitude) {
-                                    window.open(`https://www.google.com/maps?q=${customer.latitude},${customer.longitude}`, '_blank');
-                                  } else if (customer.address) {
-                                    window.open(`https://www.google.com/maps?q=${encodeURIComponent(customer.address)}`, '_blank');
-                                  }
-                                }}
-                                title="Navigate"
-                              >
-                                <Navigation className="w-4 h-4" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className={`${customer.email ? 'text-slate-700 border-slate-300 hover:bg-slate-50' : 'text-slate-400 border-slate-200 cursor-not-allowed'}`}
-                                disabled={!customer.email}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  if (customer.email) window.location.href = `mailto:${customer.email}`;
-                                }}
-                              >
-                                <Mail className="w-4 h-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </Card>
-                  ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )
-        ) : (
-          <div className="space-y-4">
-            {customers.map(customer => (
-              <Card
-                key={customer.id}
-                className="p-6 border border-slate-100 shadow-md hover:shadow-lg transition-all rounded-xl cursor-pointer"
-                onClick={() => setSelectedCustomer(customer)}
-              >
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
-                    <Building2 className="w-6 h-6 text-blue-600" />
-                  </div>
-
-                  <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-slate-800 text-lg mb-2">
-                      {customer.name}
-                    </h3>
-
-                    <div className="space-y-2">
-                      {/* location removed per request */}
-
-                      <div className="flex items-center gap-2">
-                        <Phone className="w-4 h-4 text-slate-400 flex-shrink-0" />
-                        <p className="text-sm text-slate-600">{formatPhone(customer.phone)}</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
+        <CustomersList 
+          customers={customers}
+          filteredEntries={filteredEntries}
+          searchQuery={searchQuery}
+          user={user}
+          onAddClient={() => setShowAddModal(true)}
+          onSelectCustomer={setSelectedCustomer}
+          onResetFilters={() => setSelectedCity('all')}
+        />
       </div>
 
       <ClientFormModal
@@ -477,8 +361,7 @@ export default function Customers() {
                       size="sm"
                       className="border-red-200 text-red-600 hover:bg-red-50"
                       onClick={() => {
-                        const confirmation = window.prompt('Type DELETE CUSTOMER to confirm deletion');
-                        if (confirmation === 'DELETE CUSTOMER') {
+                        if (window.confirm('Delete this customer? This will remove all related visits and data.')) {
                           handleDeleteSelected();
                         }
                       }}
@@ -586,5 +469,137 @@ export default function Customers() {
         />
       )}
     </div>
+  );
+}
+
+function CustomersList({ customers, filteredEntries, searchQuery, user, onAddClient, onSelectCustomer, onResetFilters }) {
+  if (!customers || customers.length === 0) {
+    return (
+      <div className="text-center text-slate-600 py-10 bg-white rounded-xl shadow-sm border border-slate-100">
+        <h3 className="text-lg font-semibold text-slate-900 mb-4">No customers yet</h3>
+        <Button
+          className="bg-slate-900 hover:bg-slate-900 text-white border border-slate-900 shadow-sm"
+          onClick={onAddClient}
+        >
+          <Plus className="w-4 h-4 mr-2" />
+          Add Client
+        </Button>
+      </div>
+    );
+  }
+
+  if (filteredEntries.length === 0) {
+    return (
+      <Card className="p-12 text-center shadow-lg bg-white/80 backdrop-blur-sm rounded-2xl">
+        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 mx-auto flex items-center justify-center mb-6">
+          <Building2 className="w-10 h-10 text-blue-500" />
+        </div>
+        <h3 className="text-xl font-semibold text-slate-800 mb-3">No customers found</h3>
+        <p className="text-slate-500 mb-6 max-w-md mx-auto">
+          {searchQuery ? 'Try adjusting your search terms or filters' : 'Add your first client to get started'}
+        </p>
+        {user?.role === 'admin' && (
+          <Button
+            className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-6 py-2 rounded-lg transition-all duration-200 transform hover:scale-105"
+            onClick={() => {
+              onResetFilters();
+              onAddClient();
+            }}
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Add Client
+          </Button>
+        )}
+      </Card>
+    );
+  }
+
+  const allCustomers = filteredEntries.flatMap(([, cityCustomers]) => cityCustomers);
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {allCustomers.map(customer => (
+        <CustomerCard key={customer.id} customer={customer} onSelect={onSelectCustomer} />
+      ))}
+    </div>
+  );
+}
+
+function CustomerCard({ customer, onSelect }) {
+  return (
+    <Card
+      className="bg-white/80 backdrop-blur-sm p-5 shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:scale-[1.02] group border border-slate-200/50 rounded-2xl"
+      onClick={() => onSelect(customer)}
+    >
+      <div className="flex items-center gap-3 mb-3">
+        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform duration-200 group-hover:shadow-lg">
+          <Building2 className="w-6 h-6 text-blue-600" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <h3 className="font-semibold text-slate-900 mb-1 truncate group-hover:text-blue-600 transition-colors">
+            {customer.name}
+          </h3>
+          {customer.type && (
+            <span className="bg-gradient-to-r from-slate-50 to-gray-50 text-slate-700 px-2 py-1 rounded-lg text-xs font-medium border border-slate-200">
+              {customer.type}
+            </span>
+          )}
+        </div>
+      </div>
+      
+      {customer.phone && (
+        <div className="flex items-center gap-2 text-sm text-slate-600 mb-3">
+          <Phone className="w-4 h-4 text-slate-400" />
+          <span>{formatPhone(customer.phone)}</span>
+        </div>
+      )}
+      
+      <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+        {customer.phone && (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1 h-8 text-xs hover:bg-green-50 hover:border-green-300 transition-all duration-200"
+              onClick={(e) => {
+                e.stopPropagation();
+                const href = telHref(customer.phone);
+                if (href) window.location.href = href;
+              }}
+            >
+              <Phone className="w-3 h-3 mr-1 text-green-600" />
+              Call
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="flex-1 h-8 text-xs hover:bg-green-50 hover:border-green-300 transition-all duration-200"
+              onClick={(e) => {
+                e.stopPropagation();
+                const link = buildWhatsAppLink(customer.phone);
+                if (link) window.open(link, '_blank');
+              }}
+            >
+              <WhatsAppIcon className="w-3 h-3 mr-1 text-green-600" />
+              Chat
+            </Button>
+          </>
+        )}
+        {hasCoords(customer) && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 w-8 p-0 hover:bg-blue-50 hover:border-blue-300 transition-all duration-200"
+            onClick={(e) => {
+              e.stopPropagation();
+              window.open(`https://www.google.com/maps?q=${customer.latitude},${customer.longitude}`, '_blank');
+            }}
+            title="Navigate"
+          >
+            <Navigation className="w-4 h-4 text-blue-600" />
+          </Button>
+        )}
+      </div>
+    </Card>
   );
 }

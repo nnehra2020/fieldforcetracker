@@ -24,7 +24,7 @@ const parseAddress = (customer = {}) => {
     city: customer.city || parts[1] || '',
     state: customer.state || parts[2] || '',
     postalCode: customer.postal_code || parts[3] || '',
-    country: customer.country || parts.slice(4).join(', ') || 'India'
+    country: customer.country || parts.slice(4).join(', ') || ''
   };
 };
 
@@ -130,7 +130,7 @@ export default function CustomerDetail() {
     }
   };
 
-  const backPath = user?.role === 'admin' ? '/customers' : '/customers';
+  const backPath = '/customers';
 
   if (loading) {
     return (

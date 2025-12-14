@@ -1,11 +1,42 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { GlassCard } from "@/components/ui/glass-card.jsx";
-import { EnhancedButton } from "@/components/ui/enhanced-button.jsx";
-import { StatusBadge } from "@/components/ui/status-badge.jsx";
-import { MapPin, Users, Building2, Clock, CheckCircle2, ArrowRight, Zap, Shield, Smartphone, Plus } from "lucide-react";
+import { MapPin, Users, Building2, Clock, CheckCircle2, ArrowRight, Plus } from "lucide-react";
 import Header from "@/components/Header.jsx";
 import { useSupabase } from '../context/SupabaseContext.jsx';
+
+const NavigationCard = ({ to, icon: Icon, title, description, tags, actionText, colorScheme }) => {
+  const colorClasses = {
+    emerald: { bg: 'bg-emerald-100', hover: 'hover:bg-emerald-200', text: 'text-emerald-600', border: 'hover:border-emerald-300', tag: 'bg-emerald-50 text-emerald-700' },
+    blue: { bg: 'bg-blue-100', hover: 'hover:bg-blue-200', text: 'text-blue-600', border: 'hover:border-blue-300', tag: 'bg-blue-50 text-blue-700' },
+    purple: { bg: 'bg-purple-100', hover: 'hover:bg-purple-200', text: 'text-purple-600', border: 'hover:border-purple-300', tag: 'bg-purple-50 text-purple-700' },
+    orange: { bg: 'bg-orange-100', hover: 'hover:bg-orange-200', text: 'text-orange-600', border: 'hover:border-orange-300', tag: 'bg-orange-50 text-orange-700' },
+    green: { bg: 'bg-green-100', hover: 'hover:bg-green-200', text: 'text-green-600', border: 'hover:border-green-300', tag: 'bg-green-50 text-green-700' }
+  };
+  const colors = colorClasses[colorScheme];
+  
+  return (
+    <Link to={to} className="group">
+      <div className={`bg-white border border-gray-200 rounded-2xl p-8 hover:shadow-lg transition-all duration-300 ${colors.border}`}>
+        <div className="text-center">
+          <div className={`w-14 h-14 ${colors.bg} rounded-2xl flex items-center justify-center mx-auto mb-6 group-${colors.hover} transition-colors`}>
+            <Icon className={`w-7 h-7 ${colors.text}`} />
+          </div>
+          <h3 className="text-xl font-semibold text-gray-900 mb-3">{title}</h3>
+          <p className="text-gray-600 mb-6">{description}</p>
+          <div className="flex flex-wrap justify-center gap-2 mb-6">
+            {tags.map((tag, index) => (
+              <span key={index} className={`px-3 py-1 ${colors.tag} rounded-lg text-sm`}>{tag}</span>
+            ))}
+          </div>
+          <div className={`flex items-center justify-center ${colors.text} group-hover:${colors.text.replace('600', '700')}`}>
+            <span className="text-sm font-medium mr-2">{actionText}</span>
+            <ArrowRight className="w-4 h-4" />
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+};
 
 export default function Landing() {
   const { user } = useSupabase();
@@ -48,119 +79,62 @@ export default function Landing() {
       <div className="max-w-7xl mx-auto px-6 pb-20">
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           
-          {/* Employee Dashboard - Only for non-admin users */}
           {user?.role !== 'admin' && (
-            <Link to="/employee-dashboard" className="group">
-              <div className="bg-white border border-gray-200 rounded-2xl p-8 hover:shadow-lg transition-all duration-300 hover:border-emerald-300">
-                <div className="text-center">
-                  <div className="w-14 h-14 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:bg-emerald-200 transition-colors">
-                    <CheckCircle2 className="w-7 h-7 text-emerald-600" />
-                  </div>
-                  <h3 className="text-xl font-semibold text-gray-900 mb-3">Sales Executive</h3>
-                  <p className="text-gray-600 mb-6">Check-in, log visits, track activities with GPS verification</p>
-                  <div className="flex flex-wrap justify-center gap-2 mb-6">
-                    <span className="px-3 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-sm">Attendance</span>
-                    <span className="px-3 py-1 bg-blue-50 text-blue-700 rounded-lg text-sm">Visits</span>
-                    <span className="px-3 py-1 bg-purple-50 text-purple-700 rounded-lg text-sm">GPS</span>
-                  </div>
-                  <div className="flex items-center justify-center text-emerald-600 group-hover:text-emerald-700">
-                    <span className="text-sm font-medium mr-2">Open Portal</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
-                </div>
-              </div>
-            </Link>
+            <NavigationCard
+              to="/employee-dashboard"
+              icon={CheckCircle2}
+              title="Sales Executive"
+              description="Check-in, log visits, track activities with GPS verification"
+              tags={['Attendance', 'Visits', 'GPS']}
+              actionText="Open Portal"
+              colorScheme="emerald"
+            />
           )}
 
-          {/* Admin Dashboard - Only for admin users */}
           {user?.role === 'admin' && (
-            <Link to="/admin-dashboard" className="group">
-              <div className="bg-white border border-gray-200 rounded-2xl p-8 hover:shadow-lg transition-all duration-300 hover:border-blue-300">
-                <div className="text-center">
-                  <div className="w-14 h-14 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:bg-blue-200 transition-colors">
-                    <Users className="w-7 h-7 text-blue-600" />
-                  </div>
-                  <h3 className="text-xl font-semibold text-gray-900 mb-3">Admin Dashboard</h3>
-                  <p className="text-gray-600 mb-6">Monitor team performance, detect fraud, view analytics</p>
-                  <div className="flex flex-wrap justify-center gap-2 mb-6">
-                    <span className="px-3 py-1 bg-blue-50 text-blue-700 rounded-lg text-sm">Team View</span>
-                    <span className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-lg text-sm">Reports</span>
-                    <span className="px-3 py-1 bg-purple-50 text-purple-700 rounded-lg text-sm">Analytics</span>
-                  </div>
-                  <div className="flex items-center justify-center text-blue-600 group-hover:text-blue-700">
-                    <span className="text-sm font-medium mr-2">Open Dashboard</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
-                </div>
-              </div>
-            </Link>
+            <NavigationCard
+              to="/team-dashboard"
+              icon={Users}
+              title="Admin Dashboard"
+              description="Monitor team performance, detect fraud, view analytics"
+              tags={['Team View', 'Reports', 'Analytics']}
+              actionText="Open Dashboard"
+              colorScheme="blue"
+            />
           )}
 
-          {/* Customers */}
-          <Link to="/customers" className="group">
-            <div className="bg-white border border-gray-200 rounded-2xl p-8 hover:shadow-lg transition-all duration-300 hover:border-purple-300">
-              <div className="text-center">
-                <div className="w-14 h-14 bg-purple-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:bg-purple-200 transition-colors">
-                  <Building2 className="w-7 h-7 text-purple-600" />
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-3">Automotive Clients</h3>
-                <p className="text-gray-600 mb-6">Manufacturing plants, assembly units, R&D centers</p>
-                <div className="flex flex-wrap justify-center gap-2 mb-6">
-                  <span className="px-3 py-1 bg-purple-50 text-purple-700 rounded-lg text-sm">Contacts</span>
-                  <span className="px-3 py-1 bg-pink-50 text-pink-700 rounded-lg text-sm">Locations</span>
-                </div>
-                <div className="flex items-center justify-center text-purple-600 group-hover:text-purple-700">
-                  <span className="text-sm font-medium mr-2">View Clients</span>
-                  <ArrowRight className="w-4 h-4" />
-                </div>
-              </div>
-            </div>
-          </Link>
+          <NavigationCard
+            to="/customers"
+            icon={Building2}
+            title="Automotive Clients"
+            description="Manufacturing plants, assembly units, R&D centers"
+            tags={['Contacts', 'Locations']}
+            actionText="View Clients"
+            colorScheme="purple"
+          />
 
-          {/* Visit History - Only for non-admin users */}
           {user?.role !== 'admin' && (
-            <Link to="/my-visits" className="group">
-              <div className="bg-white border border-gray-200 rounded-2xl p-8 hover:shadow-lg transition-all duration-300 hover:border-orange-300">
-                <div className="text-center">
-                  <div className="w-14 h-14 bg-orange-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:bg-orange-200 transition-colors">
-                    <Clock className="w-7 h-7 text-orange-600" />
-                  </div>
-                  <h3 className="text-xl font-semibold text-gray-900 mb-3">Visit History</h3>
-                  <p className="text-gray-600 mb-6">Review past visits, track progress, analyze patterns</p>
-                  <div className="flex flex-wrap justify-center gap-2 mb-6">
-                    <span className="px-3 py-1 bg-orange-50 text-orange-700 rounded-lg text-sm">Timeline</span>
-                    <span className="px-3 py-1 bg-red-50 text-red-700 rounded-lg text-sm">Analytics</span>
-                  </div>
-                  <div className="flex items-center justify-center text-orange-600 group-hover:text-orange-700">
-                    <span className="text-sm font-medium mr-2">View History</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
-                </div>
-              </div>
-            </Link>
+            <NavigationCard
+              to="/my-visits"
+              icon={Clock}
+              title="Visit History"
+              description="Review past visits, track progress, analyze patterns"
+              tags={['Timeline', 'Analytics']}
+              actionText="View History"
+              colorScheme="orange"
+            />
           )}
 
-          {/* Add Client - Only for non-admin users */}
           {user?.role !== 'admin' && (
-            <Link to="/add-client" className="group">
-              <div className="bg-white border border-gray-200 rounded-2xl p-8 hover:shadow-lg transition-all duration-300 hover:border-green-300">
-                <div className="text-center">
-                  <div className="w-14 h-14 bg-green-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:bg-green-200 transition-colors">
-                    <Plus className="w-7 h-7 text-green-600" />
-                  </div>
-                  <h3 className="text-xl font-semibold text-gray-900 mb-3">Add New Client</h3>
-                  <p className="text-gray-600 mb-6">Register new automotive clients with location details</p>
-                  <div className="flex flex-wrap justify-center gap-2 mb-6">
-                    <span className="px-3 py-1 bg-green-50 text-green-700 rounded-lg text-sm">GPS Location</span>
-                    <span className="px-3 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-sm">Contact Info</span>
-                  </div>
-                  <div className="flex items-center justify-center text-green-600 group-hover:text-green-700">
-                    <span className="text-sm font-medium mr-2">Add Client</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
-                </div>
-              </div>
-            </Link>
+            <NavigationCard
+              to="/add-client"
+              icon={Plus}
+              title="Add New Client"
+              description="Register new automotive clients with location details"
+              tags={['GPS Location', 'Contact Info']}
+              actionText="Add Client"
+              colorScheme="green"
+            />
           )}
 
         </div>
@@ -168,10 +142,10 @@ export default function Landing() {
         {/* Primary CTA */}
         <div className="text-center mt-12">
           {user?.role === 'admin' ? (
-            <Link to="/admin-dashboard">
+            <Link to="/team-dashboard">
               <button className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-xl font-semibold text-lg transition-colors shadow-lg hover:shadow-xl">
                 <Users className="w-5 h-5 inline mr-2" />
-                Open Admin Dashboard
+                Open Team Dashboard
               </button>
             </Link>
           ) : (

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSupabase } from '../context/SupabaseContext.jsx';
 import { useNavigate } from 'react-router-dom';
 import { Button } from "@/components/ui/button.jsx";
@@ -25,6 +25,7 @@ export default function EnhancedNewVisit() {
   const [submitError, setSubmitError] = useState('');
   const [autoFixStatus, setAutoFixStatus] = useState('');
   const [autoFixAttempted, setAutoFixAttempted] = useState(false);
+  const [useFrontCamera, setUseFrontCamera] = useState(false);
 
   const visitTypes = [
     { id: 'sales_call', name: 'Sales Call', icon: Users },
@@ -108,21 +109,23 @@ export default function EnhancedNewVisit() {
     return Math.round(R * c);
   };
 
-  const distanceMeters = selectedCustomerData && photoData?.location
-    ? haversineMeters(
-        selectedCustomerData.latitude,
-        selectedCustomerData.longitude,
-        photoData.location.latitude,
-        photoData.location.longitude
-      )
-    : null;
+  const distanceMeters = useMemo(() => {
+    return selectedCustomerData && photoData?.location
+      ? haversineMeters(
+          selectedCustomerData.latitude,
+          selectedCustomerData.longitude,
+          photoData.location.latitude,
+          photoData.location.longitude
+        )
+      : null;
+  }, [selectedCustomerData?.latitude, selectedCustomerData?.longitude, photoData?.location?.latitude, photoData?.location?.longitude]);
 
-  const geofenceStatus = (() => {
+  const geofenceStatus = useMemo(() => {
     if (distanceMeters == null) return null;
     if (distanceMeters <= 200) return { label: 'Inside 200m geofence', color: 'text-emerald-700 bg-emerald-50' };
     if (distanceMeters <= 500) return { label: 'Nearby (200-500m)', color: 'text-amber-700 bg-amber-50' };
     return { label: 'Outside geofence (>500m)', color: 'text-red-700 bg-red-50' };
-  })();
+  }, [distanceMeters]);
   const canChooseType = Boolean(selectedCustomer);
   const canCapture = canChooseType && Boolean(visitType);
   const canFillDetails = canCapture && Boolean(photoData);
@@ -177,7 +180,7 @@ export default function EnhancedNewVisit() {
       }
     };
     refreshCustomerCoords();
-  }, [selectedCustomerData, photoData, distanceMeters, autoFixAttempted, updateCustomer, loadCustomers]);
+  }, [selectedCustomerData?.id, photoData?.location?.latitude, photoData?.location?.longitude, distanceMeters, autoFixAttempted, updateCustomer, loadCustomers]);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -273,11 +276,20 @@ export default function EnhancedNewVisit() {
               <Camera className="w-5 h-5 text-green-600" />
               <h3 className="font-semibold text-slate-800">Visit Photo *</h3>
             </div>
+            <div className="flex items-center justify-end gap-2 mb-2">
+              <span className="text-sm text-slate-600">Front camera</span>
+              <input
+                type="checkbox"
+                checked={useFrontCamera}
+                onChange={(e) => setUseFrontCamera(e.target.checked)}
+              />
+            </div>
             {canCapture ? (
               <CameraCapture 
                 onCapture={handlePhotoCapture}
                 buttonText="Take Photo"
                 required={true}
+                facingMode={useFrontCamera ? 'user' : 'environment'}
               />
             ) : (
               <p className="text-sm text-slate-500">Select customer and visit type to enable capture.</p>

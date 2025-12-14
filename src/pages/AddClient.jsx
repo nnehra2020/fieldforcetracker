@@ -5,7 +5,7 @@ import { EnhancedButton } from "@/components/ui/enhanced-button.jsx";
 import { Card } from "@/components/ui/card.jsx";
 import { Input } from "@/components/ui/input.jsx";
 import { Label } from "@/components/ui/label.jsx";
-import { Textarea } from "@/components/ui/textarea.jsx";
+
 import { Button } from "@/components/ui/button.jsx";
 import { ArrowLeft, Building2, Save, MapPin } from "lucide-react";
 import Header from "@/components/Header.jsx";
@@ -22,7 +22,7 @@ export default function AddClient() {
     city: '',
     state: '',
     postalCode: '',
-    country: 'India',
+    country: '',
     phone: '',
     type: '',
     contactPerson: '',
@@ -388,7 +388,7 @@ export default function AddClient() {
                         latitude: result.lat || '',
                         longitude: result.lon || ''
                       }));
-                      setCoordSource('geocode');
+
                       setGeoStatus(`Coords set: ${result.lat}, ${result.lon}`);
                     } else {
                       setFormData(prev => ({ ...prev, latitude: '', longitude: '' }));

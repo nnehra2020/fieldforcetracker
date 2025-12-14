@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Button } from "@/components/ui/button.jsx";
-import { Camera, MapPin, Loader2, CheckCircle2 } from "lucide-react";
+import { MapPin, Loader2, CheckCircle2 } from "lucide-react";
 
 export default function LocationCapture({ onCapture, buttonText = "Capture Location" }) {
   const [loading, setLoading] = useState(false);
@@ -27,9 +27,27 @@ export default function LocationCapture({ onCapture, buttonText = "Capture Locat
 
   const getAddress = async (lat, lng) => {
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
-      );
+      // Validate coordinates to prevent SSRF
+      const latitude = parseFloat(lat);
+      const longitude = parseFloat(lng);
+      
+      if (isNaN(latitude) || isNaN(longitude) || 
+          latitude < -90 || latitude > 90 || 
+          longitude < -180 || longitude > 180) {
+        return "Invalid coordinates";
+      }
+      
+      // Use URL constructor for safer URL building
+      const url = new URL('https://nominatim.openstreetmap.org/reverse');
+      url.searchParams.set('format', 'json');
+      url.searchParams.set('lat', latitude.toString());
+      url.searchParams.set('lon', longitude.toString());
+      
+      const response = await fetch(url.toString());
+      if (!response.ok) {
+        throw new Error('Geocoding service unavailable');
+      }
+      
       const data = await response.json();
       return data.display_name || "Address not found";
     } catch {
@@ -56,9 +74,9 @@ export default function LocationCapture({ onCapture, buttonText = "Capture Locat
       onCapture(locationData);
     } catch (err) {
       setError(err.message || "Failed to capture location");
+    } finally {
+      setLoading(false);
     }
-    
-    setLoading(false);
   };
 
   if (captured) {
@@ -86,10 +104,7 @@ export default function LocationCapture({ onCapture, buttonText = "Capture Locat
         {loading ? (
           <Loader2 className="w-5 h-5 animate-spin mr-2" />
         ) : (
-          <>
-            <MapPin className="w-5 h-5 mr-2" />
-            <Camera className="w-5 h-5 mr-2" />
-          </>
+          <MapPin className="w-5 h-5 mr-2" />
         )}
         {loading ? "Capturing..." : buttonText}
       </Button>

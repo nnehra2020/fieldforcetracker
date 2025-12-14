@@ -10,6 +10,8 @@ export const geocodeAddress = async ({ street = '', city = '', state = '', posta
     'united states': 'us',
     usa: 'us',
     'united kingdom': 'gb',
+    // amazonq-ignore-next-line
+    // amazonq-ignore-next-line
     uk: 'gb',
     india: 'in'
   };
@@ -17,10 +19,7 @@ export const geocodeAddress = async ({ street = '', city = '', state = '', posta
   const fullQuery = [street, city, state, postalCode, country].filter(Boolean).join(', ');
 
   const mapboxToken = import.meta?.env?.VITE_MAPBOX_TOKEN;
-  const locationIqKey =
-    import.meta?.env?.VITE_LOCATIONIQ_TOKEN ||
-    (typeof window !== 'undefined' ? window.__LOCATIONIQ_TOKEN__ : undefined) ||
-    'pk.f1b84d2a0af14e8ebf29ea86191d9ee9'; // fallback to provided key to avoid env misses
+  const locationIqKey = import.meta?.env?.VITE_LOCATIONIQ_TOKEN;
   const allowNominatim = false; // disable Nominatim in browser to avoid CORS issues
   const hasLocationIq = Boolean(locationIqKey);
   const hasMapbox = Boolean(mapboxToken);
@@ -57,53 +56,13 @@ export const geocodeAddress = async ({ street = '', city = '', state = '', posta
     return null;
   };
 
-  const tryNominatim = async (paramsObj) => {
-    const params = new URLSearchParams({
-      format: 'json',
-      limit: '1',
-      addressdetails: '1',
-      ...paramsObj
-    });
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, { headers });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (data && data[0]) {
-      logResult('nominatim', data[0]);
-      return data[0];
-    }
-    return null;
-  };
 
-  const tryFreeform = async (query, extra = '') => {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1${extra}&q=${encodeURIComponent(query)}`, { headers });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (data && data[0]) {
-      logResult('nominatim-freeform', data[0]);
-      return data[0];
-    }
-    return null;
-  };
 
-  const structuredPayload = {
-    street: normalize(street),
-    city: normalize(city),
-    state: normalize(state),
-    postalcode: normalize(postalCode),
-    country: normalize(country),
-    countrycodes: countryCode || undefined
-  };
-
-  // 0) Prefer keyed providers if available
+  // Try keyed providers
   let result = await tryMapbox();
   if (result) return result;
   result = await tryLocationIQ();
   if (result) return result;
-
-  const mid = [street, city, postalCode].filter(Boolean).join(', ');
-  const cityState = [city, state, country].filter(Boolean).join(', ');
-
-  // Nominatim and maps.co disabled in browser; rely on keyed providers only
 
   return null;
 };

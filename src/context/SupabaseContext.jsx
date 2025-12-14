@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase.js';
+import { toLocalDateString, getLocalDayRange } from '../utils/dateUtils.js';
 
 const SupabaseContext = createContext();
 
@@ -16,6 +17,9 @@ export const SupabaseProvider = ({ children }) => {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [error, setError] = useState(null);
+
+
 
   useEffect(() => {
     loadCustomers();
@@ -25,12 +29,14 @@ export const SupabaseProvider = ({ children }) => {
   const handleAuthSession = async () => {
     try {
       setLoading(true);
+      setError(null);
       
       // Check for existing session
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       
       if (sessionError) {
         console.error('Session retrieval error:', sessionError);
+        setError(sessionError.message);
         setLoading(false);
         return;
       }
@@ -59,6 +65,7 @@ export const SupabaseProvider = ({ children }) => {
           }
         } catch (error) {
           console.error('Auth state change error:', error);
+          setError(error.message);
         }
       });
       
@@ -67,6 +74,7 @@ export const SupabaseProvider = ({ children }) => {
       };
     } catch (error) {
       console.error('Auth session initialization error:', error);
+      setError(error.message);
     } finally {
       setLoading(false);
     }
@@ -152,7 +160,6 @@ export const SupabaseProvider = ({ children }) => {
           role: determineUserRole(authUser.email),
           territory: assignTerritory(authUser.email),
           employee_id: generateEmployeeId(),
-          created_at: new Date().toISOString(),
           auth_provider: 'google',
           is_active: true
         };
@@ -237,7 +244,15 @@ export const SupabaseProvider = ({ children }) => {
     return `EMP${timestamp}${random}`.toUpperCase();
   };
 
-  const loadUser = async (email = 'rajesh.kumar@autorobotics.com') => {
+  const loadUser = async (email) => {
+    if (!email) {
+      setError('Email is required');
+      setUser(null);
+      setIsAuthenticated(false);
+      setLoading(false);
+      return;
+    }
+    
     try {
       const { data, error } = await supabase
         .from('users')
@@ -247,14 +262,17 @@ export const SupabaseProvider = ({ children }) => {
       
       if (error) {
         console.error('Supabase error:', error);
+        setError(error.message);
         setUser(null);
         setIsAuthenticated(false);
       } else {
         setUser(data);
         setIsAuthenticated(true);
+        setError(null);
       }
     } catch (error) {
       console.error('Error loading user:', error);
+      setError(error.message);
       setUser(null);
       setIsAuthenticated(false);
     } finally {
@@ -264,105 +282,76 @@ export const SupabaseProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      // Demo authentication for multiple users
-      const validCredentials = {
-        'rajesh.kumar@autorobotics.com': { password: 'demo123', name: 'Rajesh Kumar', role: 'sales_executive', territory: 'Western India', employee_id: 'AR001' },
-        'priya.sharma@autorobotics.com': { password: 'demo123', name: 'Priya Sharma', role: 'sales_executive', territory: 'Northern India', employee_id: 'AR002' },
-        'admin@autorobotics.com': { password: 'admin123', name: 'Admin User', role: 'admin', territory: 'All India', employee_id: 'AR999' }
-      };
+      setError(null);
+      setLoading(true);
       
-      const userConfig = validCredentials[email];
-      if (userConfig && userConfig.password === password) {
-        // Try to load user from database
-        const { data: existingUser } = await supabase
-          .from('users')
-          .select('*')
-          .eq('email', email)
-          .single();
-        
-        if (!existingUser) {
-          // Create user if doesn't exist
-          await supabase
-            .from('users')
-            .insert({
-              email: email,
-              name: userConfig.name,
-              role: userConfig.role,
-              territory: userConfig.territory,
-              employee_id: userConfig.employee_id
-            });
-        }
-        
-        await loadUser(email);
-        return true;
+      if (!email || !password) {
+        throw new Error('Email and password are required');
       }
-      return false;
+      
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password: password
+      });
+
+      if (error) throw error;
+
+      // Check if email is verified
+      if (!data.user.email_confirmed_at) {
+        throw new Error('Please verify your email before signing in. Check your inbox for the verification link.');
+      }
+
+      // Check employee status and activate if verified
+      const { data: employee, error: employeeError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('email', email)
+        .single();
+
+      if (employeeError) {
+        throw new Error('Employee record not found. Contact administrator.');
+      }
+
+      // Activate employee if they just verified email
+      if (employee.status === 'pending') {
+        await supabase
+          .from('users')
+          .update({ status: 'active' })
+          .eq('email', email);
+      }
+
+      // Check if employee is active
+      if (employee.status === 'inactive') {
+        throw new Error('Your account has been deactivated. Contact administrator.');
+      }
+
+      // Load user data
+      await loadUser(email);
+      return true;
     } catch (error) {
       console.error('Login error:', error);
-      return false;
-    }
-  };
-
-
-
-  const loginWithGoogle = async () => {
-    try {
-      setLoading(true);
-      
-      // Validate environment
-      if (!window.location.origin) {
-        throw new Error('Invalid environment: missing origin');
-      }
-      
-      const redirectUrl = `${window.location.origin}/dashboard`;
-      
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: redirectUrl,
-          queryParams: {
-            access_type: 'offline',
-            prompt: 'select_account', // Always show account selector
-            hd: 'autorobotics.com' // Optional: restrict to company domain
-          },
-          scopes: 'email profile' // Minimal required scopes
-        }
-      });
-      
-      if (error) {
-        throw new Error(`OAuth initialization failed: ${error.message}`);
-      }
-      
-      // OAuth redirect will happen automatically
-      return { success: true, data };
-      
-    } catch (error) {
-      console.error('Google OAuth initialization error:', error);
-      setLoading(false);
+      setError(error.message);
       throw error;
-    }
-  };
-
-  const logout = async () => {
-    try {
-      setLoading(true);
-      
-      const { error } = await supabase.auth.signOut();
-      
-      if (error) {
-        console.error('Logout error:', error);
-      }
-      
-      // Clear state regardless of API response
-      await handleSignOut();
-      
-    } catch (error) {
-      console.error('Logout process error:', error);
-      // Force clear state on any error
-      await handleSignOut();
     } finally {
       setLoading(false);
     }
+  };
+
+
+
+
+
+  const logout = () => {
+    // Clear state immediately
+    setUser(null);
+    setIsAuthenticated(false);
+    setCustomers([]);
+    
+    // Sign out from Supabase (don't wait)
+    supabase.auth.signOut().catch(console.error);
+    
+    // Redirect immediately
+    window.location.href = '/fieldforcetracker/login';
   };
 
   const loadCustomers = async () => {
@@ -385,7 +374,7 @@ export const SupabaseProvider = ({ children }) => {
         .from('attendance')
         .insert({
           user_id: user.id,
-          date: new Date().toISOString().split('T')[0],
+          date: toLocalDateString(),
           check_in_time: new Date().toISOString(),
           check_in_latitude: locationData.latitude,
           check_in_longitude: locationData.longitude,
@@ -458,8 +447,15 @@ export const SupabaseProvider = ({ children }) => {
   const addVisit = async (visitData) => {
     if (!user) return;
 
+    // Validate visit date - only allow visits for today
+    const today = toLocalDateString();
+    const visitDate = visitData.visitDate || today;
+    
+    if (visitDate !== today) {
+      throw new Error('Visits can only be logged for today. Past or future visits are not allowed.');
+    }
+
     const customer = customers.find(c => c.id === visitData.customerId);
-    const today = new Date().toISOString().split('T')[0];
 
     try {
       const { data: attendanceRecord, error: attendanceError } = await supabase
@@ -562,13 +558,13 @@ export const SupabaseProvider = ({ children }) => {
 
   const getTodayAttendance = async () => {
     if (!user) return null;
-    
+    const todayStr = toLocalDateString();
     try {
       const { data } = await supabase
         .from('attendance')
         .select('*')
         .eq('user_id', user.id)
-        .eq('date', new Date().toISOString().split('T')[0])
+        .eq('date', todayStr)
         .single();
       
       return data;
@@ -579,7 +575,7 @@ export const SupabaseProvider = ({ children }) => {
 
   const getTodayVisits = async () => {
     if (!user) return [];
-    
+    const { start, end } = getLocalDayRange(toLocalDateString());
     try {
       const { data } = await supabase
         .from('visits')
@@ -588,7 +584,8 @@ export const SupabaseProvider = ({ children }) => {
           customers (name, address)
         `)
         .eq('user_id', user.id)
-        .gte('created_at', new Date().toISOString().split('T')[0])
+        .gte('created_at', start.toISOString())
+        .lt('created_at', end.toISOString())
         .order('created_at', { ascending: false });
       
       return data || [];
@@ -600,10 +597,8 @@ export const SupabaseProvider = ({ children }) => {
 
   const getAllVisits = async (date) => {
     try {
-      const targetDate = date || new Date().toISOString().split('T')[0];
-      const startDate = new Date(`${targetDate}T00:00:00.000Z`);
-      const endDate = new Date(startDate);
-      endDate.setDate(startDate.getDate() + 1);
+      const targetDate = date || toLocalDateString();
+      const { start: startDate, end: endDate } = getLocalDayRange(targetDate);
 
       const { data } = await supabase
         .from('visits')
@@ -619,6 +614,27 @@ export const SupabaseProvider = ({ children }) => {
       return data || [];
     } catch (error) {
       console.error('Error loading all visits:', error);
+      return [];
+    }
+  };
+
+  const getVisitsByRange = async (startDate, endDate) => {
+    if (!user) return [];
+    try {
+      const { data } = await supabase
+        .from('visits')
+        .select(`
+          *,
+          customers (name, address, latitude, longitude),
+          users (name, email)
+        `)
+        .eq('user_id', user.id)
+        .gte('created_at', startDate.toISOString())
+        .lt('created_at', endDate.toISOString())
+        .order('created_at', { ascending: false });
+      return data || [];
+    } catch (error) {
+      console.error('Error loading visits by range:', error);
       return [];
     }
   };
@@ -644,21 +660,25 @@ export const SupabaseProvider = ({ children }) => {
 
   const addCustomer = async (customerData) => {
     try {
+      if (!customerData || !customerData.name) {
+        throw new Error('Customer name is required');
+      }
+      
       const { data } = await supabase
         .from('customers')
         .insert({
-          name: customerData.name,
-          address: customerData.address,
-          phone: customerData.phone,
-          type: customerData.type,
-          city: customerData.city,
-          state: customerData.state,
-          postal_code: customerData.postalCode,
-          country: customerData.country,
-          contact_person: customerData.contactPerson,
-          email: customerData.email,
-          latitude: customerData.latitude,
-          longitude: customerData.longitude
+          name: customerData.name?.trim(),
+          address: customerData.address?.trim() || null,
+          phone: customerData.phone?.trim() || null,
+          type: customerData.type?.trim() || null,
+          city: customerData.city?.trim() || null,
+          state: customerData.state?.trim() || null,
+          postal_code: customerData.postalCode?.trim() || null,
+          country: customerData.country?.trim() || null,
+          contact_person: customerData.contactPerson?.trim() || null,
+          email: customerData.email?.trim() || null,
+          latitude: customerData.latitude || null,
+          longitude: customerData.longitude || null
         })
         .select()
         .single();
@@ -741,14 +761,77 @@ export const SupabaseProvider = ({ children }) => {
     }
   };
 
+  const addEmployee = async (employeeData) => {
+    try {
+      if (!employeeData || !employeeData.email || !employeeData.name) {
+        throw new Error('Employee email and name are required');
+      }
+      
+      // Sanitize input data
+      const sanitizedData = {
+        ...employeeData,
+        email: employeeData.email.trim().toLowerCase(),
+        name: employeeData.name.trim(),
+        role: employeeData.role || 'employee',
+        status: employeeData.status || 'pending'
+      };
+      
+      const { data, error } = await supabase
+        .from('users')
+        .insert(sanitizedData)
+        .select()
+        .single();
+      
+      if (error) throw error;
+      return data;
+    } catch (error) {
+      console.error('Error adding employee:', error);
+      throw error;
+    }
+  };
+
+  const updateEmployee = async (employeeId, updates) => {
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .update(updates)
+        .eq('id', employeeId)
+        .select()
+        .single();
+      
+      if (error) throw error;
+      return data;
+    } catch (error) {
+      console.error('Error updating employee:', error);
+      throw error;
+    }
+  };
+
+  const deleteEmployee = async (employeeId) => {
+    try {
+      const { error } = await supabase
+        .from('users')
+        .delete()
+        .eq('id', employeeId);
+      
+      if (error) throw error;
+      return true;
+    } catch (error) {
+      console.error('Error deleting employee:', error);
+      throw error;
+    }
+  };
+
+
+
   return (
     <SupabaseContext.Provider value={{
       user,
       customers,
       loading,
       isAuthenticated,
+      error,
       login,
-      loginWithGoogle,
       logout,
       checkIn,
       checkOut,
@@ -761,10 +844,14 @@ export const SupabaseProvider = ({ children }) => {
       getTodayAttendance,
       getTodayVisits,
       getAllVisits,
+      getVisitsByRange,
       getVisitById,
       loadCustomers,
       handleOAuthUser,
-      getAllUsers
+      getAllUsers,
+      addEmployee,
+      updateEmployee,
+      deleteEmployee
     }}>
       {children}
     </SupabaseContext.Provider>

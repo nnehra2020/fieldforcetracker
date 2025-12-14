@@ -1,20 +1,46 @@
 import React, { useState, useEffect } from 'react';
 import { useSupabase } from '../context/SupabaseContext.jsx';
-import { Users, MapPin, Building2, Clock, AlertTriangle, CheckCircle2, TrendingUp, Calendar, UserCheck, UserX, Shield, Eye, Activity, Home } from "lucide-react";
+import { supabase } from '../lib/supabase.js';
+import { Users, MapPin, Building2, Clock, AlertTriangle, CheckCircle2, TrendingUp, Calendar, Home, Search } from "lucide-react";
 import { Button } from "@/components/ui/button.jsx";
+import { Card } from "@/components/ui/card.jsx";
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import LocationVerification from "@/components/LocationVerification.jsx";
+import LogoutButton from "@/components/LogoutButton.jsx";
+import { formatDateTime } from '../utils/dateUtils.js';
+
+// Distance thresholds for location verification
+const DISTANCE_THRESHOLDS = {
+  VERIFIED: 200, // meters
+  SUSPICIOUS: 2000 // meters
+};
+
+// Calculate distance between two coordinates using Haversine formula
+const calculateDistance = (lat1, lon1, lat2, lon2) => {
+  if (!lat1 || !lon1 || !lat2 || !lon2) return null;
+  const R = 6371e3; // Earth's radius in meters
+  const φ1 = lat1 * Math.PI/180;
+  const φ2 = lat2 * Math.PI/180;
+  const Δφ = (lat2 - lat1) * Math.PI/180;
+  const Δλ = (lon2 - lon1) * Math.PI/180;
+  const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+            Math.cos(φ1) * Math.cos(φ2) *
+            Math.sin(Δλ/2) * Math.sin(Δλ/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return Math.round(R * c);
+};
 
 export default function AdminDashboard() {
   const { getAllVisits, getAllUsers } = useSupabase();
   const navigate = useNavigate();
   const [visits, setVisits] = useState([]);
   const [teamMembers, setTeamMembers] = useState([]);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [attendance, setAttendance] = useState([]);
+  const [selectedDate, setSelectedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [loading, setLoading] = useState(true);
   const [alertsView, setAlertsView] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+
   
   useEffect(() => {
     loadData();
@@ -25,46 +51,57 @@ export default function AdminDashboard() {
     try {
       const visitsData = await getAllVisits(selectedDate);
       const usersData = await getAllUsers();
+      const attendanceData = await getAttendanceForDate(selectedDate);
       setVisits(visitsData || []);
       setTeamMembers(usersData || []);
+      setAttendance(attendanceData || []);
     } catch (error) {
       console.error('Error loading admin data:', error);
       setVisits([]);
       setTeamMembers([]);
+      setAttendance([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const getAttendanceForDate = async (date) => {
+    try {
+      const { data } = await supabase
+        .from('attendance')
+        .select('*')
+        .eq('date', date);
+      return data || [];
+    } catch (error) {
+      console.error('Error loading attendance:', error);
+      return [];
     }
   };
 
   const todayVisits = visits;
   
   const getDistanceMeters = (visit) => {
-    if (!visit.visit_latitude || !visit.customers?.latitude) return null;
-    const R = 6371e3;
-    const φ1 = visit.visit_latitude * Math.PI/180;
-    const φ2 = visit.customers.latitude * Math.PI/180;
-    const Δφ = (visit.customers.latitude-visit.visit_latitude) * Math.PI/180;
-    const Δλ = (visit.customers.longitude-visit.visit_longitude) * Math.PI/180;
-
-    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
-              Math.cos(φ1) * Math.cos(φ2) *
-              Math.sin(Δλ/2) * Math.sin(Δλ/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return Math.round(R * c);
+    return calculateDistance(
+      visit.visit_latitude,
+      visit.visit_longitude,
+      visit.customers?.latitude,
+      visit.customers?.longitude
+    );
   };
 
   const getLocationStatus = (visit) => {
     const distance = getDistanceMeters(visit);
     if (distance == null) return 'unknown';
-    if (distance <= 200) return 'verified';
+    if (distance <= DISTANCE_THRESHOLDS.VERIFIED) return 'verified';
     if (visit.geofence_override_reason) return 'override';
-    if (distance > 2000) return 'suspicious';
+    if (distance > DISTANCE_THRESHOLDS.SUSPICIOUS) return 'suspicious';
     return 'warning';
   };
 
   const verifiedVisits = todayVisits.filter(v => getLocationStatus(v) === 'verified').length;
   const suspiciousVisits = todayVisits.filter(v => getLocationStatus(v) === 'suspicious').length;
-  const activeEmployees = teamMembers.length;
+  const totalCheckIns = attendance.length;
+  const activeEmployees = teamMembers.filter(m => m.role !== 'admin').length;
   const totalOrderValue = todayVisits.reduce((sum, v) => sum + (Number(v.order_value) || 0), 0);
 
   const getMemberStatus = (email) => {
@@ -94,147 +131,180 @@ export default function AdminDashboard() {
            customerName.toLowerCase().includes(term);
   });
 
-  const todayLabel = format(new Date(selectedDate), 'EEEE, d MMM yyyy');
+  const todayLabel = format(new Date(selectedDate + 'T00:00:00'), 'EEEE, d MMM yyyy');
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-12">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <button
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-white/10 text-white border border-white/20 hover:bg-white/20"
-                  onClick={() => navigate('/admin-home')}
-                >
-                  <Home className="w-4 h-4" />
-                </button>
-                <h1 className="text-3xl font-semibold text-white leading-tight">Team Monitoring & Verification</h1>
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-16">
+          <div className="flex items-center gap-3 mb-6">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={() => navigate('/admin-home')}
+              className="text-white hover:bg-white/10 transition-colors duration-200"
+            >
+              <Home className="w-4 h-4" />
+            </Button>
+            <div className="flex-1">
+              <h1 className="text-2xl font-semibold text-white">Team Dashboard</h1>
+              <div className="flex items-center gap-4 mt-1">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-white/70" />
+                  <span className="text-sm text-white/70">{format(new Date(selectedDate + 'T00:00:00'), 'EEEE, d MMM yyyy')}</span>
+                </div>
+                {selectedDate !== format(new Date(), 'yyyy-MM-dd') && (
+                  <span className="px-2 py-1 bg-amber-500/20 text-amber-200 rounded-lg text-xs font-medium">
+                    Historical View
+                  </span>
+                )}
               </div>
-              <p className="text-sm text-white/80">{todayLabel}</p>
             </div>
-            <div className="flex items-center gap-3 flex-wrap">
+            <LogoutButton 
+              variant="outline" 
+              size="sm" 
+              className="border-white/30 text-white hover:bg-white/10"
+            />
+          </div>
+
+          {/* Filters */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-white/50" />
               <input
                 type="search"
-                placeholder="Search employee or customer"
+                placeholder="Search team members or customers..."
+                className="w-full h-10 pl-10 pr-4 rounded-lg border border-white/30 bg-white/10 text-white placeholder-white/50 text-sm focus:outline-none focus:ring-2 focus:ring-white/30 transition-all duration-200"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="px-4 py-2 rounded-lg text-sm border border-white/20 bg-white/10 text-white placeholder:text-white/70 focus:outline-none focus:ring-2 focus:ring-white/50"
               />
+            </div>
+            <div className="flex items-center gap-2">
               <input
                 type="date"
                 value={selectedDate}
+                max={format(new Date(), 'yyyy-MM-dd')}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="px-4 py-2 rounded-lg text-sm border border-white/20 bg-white/10 text-white focus:outline-none focus:ring-2 focus:ring-white/50"
+                className="h-10 px-3 rounded-lg border border-white/30 bg-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-white/30 transition-all duration-200"
               />
+              {selectedDate !== format(new Date(), 'yyyy-MM-dd') && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedDate(format(new Date(), 'yyyy-MM-dd'))}
+                  className="border-white/30 text-white hover:bg-white/10 transition-colors duration-200"
+                >
+                  Today
+                </Button>
+              )}
             </div>
           </div>
         </div>
       </div>
 
       {/* Stats Overview */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-10 pb-10 space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
-          <div className="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
-            <div className="flex items-center">
-              <div className="p-3 bg-blue-50 rounded-xl">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-12 pb-12 space-y-8">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+          <Card className="bg-white/80 backdrop-blur-sm p-4 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center">
                 <Users className="w-6 h-6 text-blue-600" />
               </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-slate-600">Team Members</p>
+              <div>
+                <p className="text-xs text-slate-600 font-medium">Team Members</p>
                 <p className="text-2xl font-bold text-slate-900">{activeEmployees}</p>
               </div>
             </div>
-          </div>
+          </Card>
 
-          <div className="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
-            <div className="flex items-center">
-              <div className="p-3 bg-indigo-50 rounded-xl">
-                <TrendingUp className="w-6 h-6 text-indigo-600" />
+          <Card className="bg-white/80 backdrop-blur-sm p-4 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-100 to-green-100 flex items-center justify-center">
+                <TrendingUp className="w-6 h-6 text-emerald-600" />
               </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-slate-600">Order Value</p>
-                <p className="text-2xl font-bold text-slate-900">₹{totalOrderValue.toLocaleString('en-IN')}</p>
+              <div>
+                <p className="text-xs text-slate-600 font-medium">Order Value</p>
+                <p className="text-xl font-bold text-slate-900">₹{totalOrderValue.toLocaleString('en-IN')}</p>
               </div>
             </div>
-          </div>
+          </Card>
           
-          <div className="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
-            <div className="flex items-center">
-              <div className="p-3 bg-purple-50 rounded-xl">
+          <Card className="bg-white/80 backdrop-blur-sm p-4 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-100 to-indigo-100 flex items-center justify-center">
                 <MapPin className="w-6 h-6 text-purple-600" />
               </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-slate-600">Total Visits</p>
+              <div>
+                <p className="text-xs text-slate-600 font-medium">Total Visits</p>
                 <p className="text-2xl font-bold text-slate-900">{todayVisits.length}</p>
               </div>
             </div>
-          </div>
+          </Card>
           
-          <div className="bg-white rounded-2xl shadow-md p-6 border border-slate-100">
-            <div className="flex items-center">
-              <div className="p-3 bg-green-50 rounded-xl">
+          <Card className="bg-white/80 backdrop-blur-sm p-4 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-100 to-emerald-100 flex items-center justify-center">
                 <CheckCircle2 className="w-6 h-6 text-green-600" />
               </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-slate-600">Verified</p>
+              <div>
+                <p className="text-xs text-slate-600 font-medium">Verified</p>
                 <p className="text-2xl font-bold text-slate-900">{verifiedVisits}</p>
               </div>
             </div>
-          </div>
+          </Card>
           
-          <div className={`bg-white rounded-2xl shadow-md p-6 border ${
+          <Card className={`backdrop-blur-sm p-4 shadow-lg rounded-2xl hover:shadow-xl transition-all duration-300 ${
             suspiciousVisits > 0 
-              ? 'border-red-200 bg-red-50' 
-              : 'border-slate-100'
+              ? 'bg-red-50/80 border-red-200/50' 
+              : 'bg-white/80 border-slate-200/50'
           }`}>
-            <div className="flex items-center">
-              <div className={`p-3 rounded-xl ${
-                suspiciousVisits > 0 ? 'bg-red-100' : 'bg-gray-50'
+            <div className="flex items-center gap-3">
+              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                suspiciousVisits > 0 ? 'bg-gradient-to-br from-red-100 to-pink-100' : 'bg-gradient-to-br from-gray-100 to-slate-100'
               }`}>
                 <AlertTriangle className={`w-6 h-6 ${
                   suspiciousVisits > 0 ? 'text-red-600' : 'text-gray-400'
                 }`} />
               </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-slate-600">Security Alerts</p>
+              <div>
+                <p className="text-xs text-slate-600 font-medium">Security Alerts</p>
                 <p className={`text-2xl font-bold ${
                   suspiciousVisits > 0 ? 'text-red-600 animate-pulse' : 'text-slate-900'
                 }`}>{suspiciousVisits}</p>
               </div>
             </div>
-          </div>
+          </Card>
         </div>
 
 
         
         {/* Security Alert Banner */}
         {suspiciousVisits > 0 && (
-          <div className="mb-6">
-            <div className="bg-red-50 border-l-4 border-red-400 p-4 rounded-lg">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <AlertTriangle className="w-5 h-5 text-red-400 mr-3" />
-                  <div>
-                    <h3 className="text-sm font-medium text-red-800">Security Alert</h3>
-                    <p className="text-sm text-red-700">{suspiciousVisits} suspicious location(s) detected</p>
-                  </div>
+          <Card className="bg-gradient-to-r from-red-50 to-pink-50 border-red-200 p-6 shadow-lg rounded-2xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center">
+                  <AlertTriangle className="w-6 h-6 text-red-600" />
                 </div>
-                <button 
-                  onClick={() => setAlertsView('suspicious')}
-                  className="px-4 py-2 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-colors text-sm font-medium"
-                >
-                  Review Alerts
-                </button>
+                <div>
+                  <h3 className="text-lg font-semibold text-red-800">Security Alert</h3>
+                  <p className="text-sm text-red-700">{suspiciousVisits} suspicious location(s) detected</p>
+                </div>
               </div>
+              <Button 
+                onClick={() => setAlertsView('suspicious')}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-all duration-200 transform hover:scale-105"
+              >
+                Review Alerts
+              </Button>
             </div>
-          </div>
+          </Card>
         )}
         
         {/* Team Overview */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          <div className="bg-white rounded-2xl p-6 shadow-md border border-slate-100">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Team Activity</h3>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl">
+            <h3 className="text-lg font-semibold text-slate-900 mb-4">Team Activity</h3>
             <div className="space-y-4">
               {filteredTeam.map(employee => {
                 const employeeVisits = todayVisits.filter(v => v.users?.email === employee.email);
@@ -275,7 +345,7 @@ export default function AdminDashboard() {
                         </span>
                       )}
                       <button
-                        onClick={() => navigate('/employee-detail')}
+                        onClick={() => navigate(`/employee-detail?id=${employee.id}`)}
                         className="text-xs font-medium text-blue-600 hover:text-blue-700 underline"
                       >
                         View
@@ -285,14 +355,14 @@ export default function AdminDashboard() {
                 );
               })}
             </div>
-          </div>
+          </Card>
           
-          <div className="bg-white rounded-2xl p-6 shadow-md border border-slate-100">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Today's Summary</h3>
+          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl">
+            <h3 className="text-lg font-semibold text-slate-900 mb-4">Today's Summary</h3>
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <span className="text-gray-600">Total Check-ins</span>
-                <span className="font-semibold text-gray-900">{teamMembers.length}</span>
+                <span className="font-semibold text-gray-900">{totalCheckIns}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-gray-600">Visits Completed</span>
@@ -311,18 +381,18 @@ export default function AdminDashboard() {
                 <span className="font-semibold text-indigo-700">₹{totalOrderValue.toLocaleString('en-IN')}</span>
               </div>
             </div>
-          </div>
+          </Card>
         </div>
 
         {/* Recent Activity */}
-        <div className="bg-white rounded-2xl shadow-md border border-slate-100">
-          <div className="p-6 border-b border-slate-100">
+        <Card className="bg-white/80 backdrop-blur-sm shadow-lg border border-slate-200/50 rounded-2xl">
+          <div className="p-6 border-b border-slate-200">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-gray-900">Recent Activity</h3>
+              <h3 className="text-lg font-semibold text-slate-900">Recent Activity</h3>
               <select 
                 value={alertsView} 
                 onChange={(e) => setAlertsView(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200"
               >
                 <option value="all">All Visits</option>
                 <option value="suspicious">Suspicious Only</option>
@@ -356,41 +426,41 @@ export default function AdminDashboard() {
                   const distance = getDistanceMeters(visit);
                   
                   return (
-                    <div key={visit.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
-                      <div className="flex items-center">
-                        <div className="w-10 h-10 rounded-full bg-gray-400 flex items-center justify-center text-white font-medium mr-3">
+                    <div key={visit.id} className="flex items-center justify-between p-4 bg-gradient-to-r from-slate-50 to-gray-50 rounded-xl border border-slate-200 hover:shadow-md transition-all duration-200">
+                      <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-blue-600 font-semibold">
                           {(employee?.name || employee?.email || 'U')?.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <h4 className="font-medium text-gray-900">{visit.customers?.name || 'Unknown Customer'}</h4>
-                          <p className="text-sm text-gray-500">
-                            {employee?.name || employee?.email || 'Unknown Employee'} • {format(new Date(visit.created_at), 'dd MMM yyyy, hh:mm a')}
+                          <h4 className="font-semibold text-slate-900">{visit.customers?.name || 'Unknown Customer'}</h4>
+                          <p className="text-sm text-slate-600">
+                            {employee?.name || employee?.email || 'Unknown Employee'} • {formatDateTime(visit.created_at)}
                           </p>
                         </div>
                       </div>
                       
                       <div className="flex items-center gap-2">
-                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          status === 'verified' ? 'bg-green-100 text-green-700' :
-                          status === 'suspicious' ? 'bg-red-100 text-red-700' :
-                          status === 'override' ? 'bg-amber-100 text-amber-700' : 'bg-yellow-100 text-yellow-700'
+                        <span className={`px-3 py-1 rounded-lg text-xs font-medium border ${
+                          status === 'verified' ? 'bg-green-100 text-green-700 border-green-200' :
+                          status === 'suspicious' ? 'bg-red-100 text-red-700 border-red-200' :
+                          status === 'override' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'
                         }`}>
                           {status === 'verified' ? 'Verified' :
                            status === 'suspicious' ? 'Alert' :
                            status === 'override' ? 'Override' : 'Pending'}
                         </span>
                         {visit.geofence_override_reason && (
-                          <span className="px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                          <span className="px-2 py-1 rounded-lg text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200">
                             Override
                           </span>
                         )}
                         {distance != null && (
-                          <span className="ml-1 text-xs text-gray-600">
+                          <span className="text-xs text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">
                             {distance >= 1000 ? `${(distance/1000).toFixed(2)} km` : `${distance} m`}
                           </span>
                         )}
                         {visit.order_value && (
-                          <span className="ml-1 text-xs text-indigo-700 bg-indigo-50 px-2 py-1 rounded-full">
+                          <span className="text-xs text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
                             ₹{Number(visit.order_value).toLocaleString('en-IN')}
                           </span>
                         )}
@@ -401,8 +471,10 @@ export default function AdminDashboard() {
               </div>
             )}
           </div>
-        </div>
+        </Card>
       </div>
+      
+
     </div>
   );
 }

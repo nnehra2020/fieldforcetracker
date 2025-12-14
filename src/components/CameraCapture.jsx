@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Button } from "@/components/ui/button.jsx";
 import { Camera, MapPin, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
 
-export default function CameraCapture({ onCapture, buttonText = "Take Photo", required = false, disabled = false }) {
+export default function CameraCapture({ onCapture, buttonText = "Take Photo", required = false, disabled = false, facingMode = 'environment' }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [captured, setCaptured] = useState(false);
@@ -25,16 +25,34 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
           timestamp: new Date().toISOString()
         }),
         (error) => reject(new Error("Location access denied")),
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
       );
     });
   };
 
   const getAddress = async (lat, lng) => {
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
-      );
+      // Validate coordinates to prevent SSRF
+      const latitude = parseFloat(lat);
+      const longitude = parseFloat(lng);
+      
+      if (isNaN(latitude) || isNaN(longitude) || 
+          latitude < -90 || latitude > 90 || 
+          longitude < -180 || longitude > 180) {
+        return "Invalid coordinates";
+      }
+      
+      // Use URL constructor for safer URL building
+      const url = new URL('https://nominatim.openstreetmap.org/reverse');
+      url.searchParams.set('format', 'json');
+      url.searchParams.set('lat', latitude.toString());
+      url.searchParams.set('lon', longitude.toString());
+      
+      const response = await fetch(url.toString());
+      if (!response.ok) {
+        throw new Error('Geocoding service unavailable');
+      }
+      
       const data = await response.json();
       return data.display_name || "Address not found";
     } catch {
@@ -47,17 +65,22 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
     setError(null);
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }
       });
       setStream(mediaStream);
       setShowCamera(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = mediaStream;
-        }
-      }, 100);
+      if (videoRef.current) {
+        const videoEl = videoRef.current;
+        videoEl.srcObject = mediaStream;
+        const onLoaded = () => {
+          videoEl.play().catch(() => {});
+          videoEl.removeEventListener('loadedmetadata', onLoaded);
+        };
+        videoEl.addEventListener('loadedmetadata', onLoaded);
+      }
     } catch (err) {
-      setError("Camera access required for verification");
+      console.error('Camera access error:', err);
+      setError(err.name === 'NotAllowedError' ? 'Camera access denied' : 'Camera access required for verification');
     }
     setLoading(false);
   };
@@ -67,11 +90,9 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
     
     setLoading(true);
     try {
-      // Get real-time location
       const location = await getLocation();
       const address = await getAddress(location.latitude, location.longitude);
 
-      // Capture photo with metadata
       const video = videoRef.current;
       const canvas = canvasRef.current;
       canvas.width = video.videoWidth;
@@ -79,8 +100,13 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
       const ctx = canvas.getContext('2d');
       ctx.drawImage(video, 0, 0);
 
-      // Convert to blob
       canvas.toBlob((blob) => {
+        if (!blob) {
+          setError('Failed to create photo');
+          setLoading(false);
+          return;
+        }
+        
         const photoData = {
           photo: blob,
           location,
@@ -92,7 +118,6 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
           }
         };
 
-        // Stop camera
         if (stream) {
           stream.getTracks().forEach(track => track.stop());
         }
