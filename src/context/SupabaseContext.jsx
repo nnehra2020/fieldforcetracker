@@ -353,8 +353,8 @@ export const SupabaseProvider = ({ children }) => {
     // Sign out from Supabase (don't wait)
     supabase.auth.signOut().catch(console.error);
     
-    // Redirect immediately
-    window.location.href = '/fieldforcetracker/#/login';
+    // Force reload to login page for GitHub Pages
+    window.location.replace(window.location.origin + '/fieldforcetracker/#/login');
   };
 
   const loadCustomers = async () => {
