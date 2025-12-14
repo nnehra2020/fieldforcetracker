@@ -83,7 +83,7 @@ export default function CustomerDetail() {
       latitude: customer.latitude?.toString() || '',
       longitude: customer.longitude?.toString() || ''
     };
-  }, [customer]);
+  }, [customer?.id]);
 
   const handleSave = async (form) => {
     if (!customer) return;

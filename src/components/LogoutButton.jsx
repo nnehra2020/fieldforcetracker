@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button.jsx';
 import { LogOut, AlertTriangle } from 'lucide-react';
 import { useSupabase } from '../context/SupabaseContext.jsx';
@@ -24,6 +24,19 @@ export default function LogoutButton({ variant = "outline", size = "sm", classNa
     setShowConfirm(true);
   };
 
+  const handleKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      setShowConfirm(false);
+    }
+  };
+
+  useEffect(() => {
+    if (showConfirm) {
+      document.addEventListener('keydown', handleKeyDown);
+      return () => document.removeEventListener('keydown', handleKeyDown);
+    }
+  }, [showConfirm]);
+
   return (
     <>
       <Button
@@ -39,19 +52,25 @@ export default function LogoutButton({ variant = "outline", size = "sm", classNa
 
       {/* Confirmation Modal */}
       {showConfirm && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div 
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-title"
+          aria-describedby="logout-description"
+        >
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 transform transition-all">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center">
                 <AlertTriangle className="w-6 h-6 text-amber-600" />
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-slate-900">Sign Out</h3>
+                <h3 id="logout-title" className="text-lg font-semibold text-slate-900">Sign Out</h3>
                 <p className="text-sm text-slate-600">Are you sure you want to sign out?</p>
               </div>
             </div>
             
-            <p className="text-slate-600 mb-6">
+            <p id="logout-description" className="text-slate-600 mb-6">
               You'll need to sign in again to access your account.
             </p>
             

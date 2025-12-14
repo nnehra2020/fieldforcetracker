@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSupabase } from '../context/SupabaseContext.jsx';
 import { useNavigate } from 'react-router-dom';
 import { EnhancedButton } from "@/components/ui/enhanced-button.jsx";
@@ -51,63 +51,63 @@ export default function AddClient() {
     });
   };
 
+  const addressState = useMemo(() => ({
+    street: [formData.addressLine1, formData.addressLine2, formData.landmark].filter(Boolean).join(', '),
+    city: formData.city,
+    state: formData.state,
+    postalCode: formData.postalCode,
+    country: formData.country,
+    hasCoords: !!(formData.latitude && formData.longitude)
+  }), [formData.addressLine1, formData.addressLine2, formData.landmark, formData.city, formData.state, formData.postalCode, formData.country, formData.latitude, formData.longitude]);
+
+  const isAddressReady = useMemo(() => {
+    return (addressState.street || '').trim().length > 5 &&
+           (addressState.city || '').trim().length > 1 &&
+           (addressState.state || '').trim().length > 1 &&
+           (addressState.postalCode || '').trim().length > 2 &&
+           (addressState.country || '').trim().length > 1;
+  }, [addressState]);
+
+  const performGeocode = useCallback(async () => {
+    try {
+      setGeoLoading(true);
+      setGeoStatus('Geocoding...');
+      const result = await geocodeAddress(addressState);
+      if (result) {
+        setFormData(prev => ({
+          ...prev,
+          latitude: result.lat || '',
+          longitude: result.lon || ''
+        }));
+        setGeoStatus(`Coords set: ${result.lat}, ${result.lon}`);
+      } else {
+        setFormData(prev => ({ ...prev, latitude: '', longitude: '' }));
+        setGeoStatus('No geocode result. Click refresh or enter manually.');
+      }
+    } catch (err) {
+      setFormData(prev => ({ ...prev, latitude: '', longitude: '' }));
+      setGeoStatus('Geocoding failed. Click refresh or enter manually.');
+    } finally {
+      setGeoLoading(false);
+    }
+  }, [addressState]);
+
   // Auto-run geocode when address fields are complete and coords are empty
   useEffect(() => {
-    const street = [formData.addressLine1, formData.addressLine2, formData.landmark]
-      .filter(Boolean)
-      .join(', ');
-    const ready =
-      (street || '').trim().length > 5 &&
-      (formData.city || '').trim().length > 1 &&
-      (formData.state || '').trim().length > 1 &&
-      (formData.postalCode || '').trim().length > 2 &&
-      (formData.country || '').trim().length > 1;
-
-    if (!ready && !formData.latitude && !formData.longitude) {
+    if (!isAddressReady && !addressState.hasCoords) {
       setGeoStatus('Enter address, city, state, PIN code, and country to auto-geocode.');
       return;
     }
-    if (!ready) return;
-    if (formData.latitude && formData.longitude) return;
+    if (!isAddressReady || addressState.hasCoords) return;
 
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        setGeoLoading(true);
-        setGeoStatus('Auto geocoding...');
-        const result = await geocodeAddress({
-          street,
-          city: formData.city,
-          state: formData.state,
-          postalCode: formData.postalCode,
-          country: formData.country
-        });
-        if (result) {
-          setFormData(prev => ({
-            ...prev,
-            latitude: result.lat || '',
-            longitude: result.lon || ''
-          }));
-          setGeoStatus(`Coords set: ${result.lat}, ${result.lon}`);
-        } else {
-          setFormData(prev => ({ ...prev, latitude: '', longitude: '' }));
-          setGeoStatus('No geocode result. Click refresh or enter manually.');
-        }
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          setFormData(prev => ({ ...prev, latitude: '', longitude: '' }));
-          setGeoStatus('Geocoding failed. Click refresh or enter manually.');
-        }
-      } finally {
-        setGeoLoading(false);
-      }
-    }, 700);
+    const timer = setTimeout(() => performGeocode(), 700);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [formData.addressLine1, formData.addressLine2, formData.landmark, formData.city, formData.state, formData.postalCode, formData.country, formData.latitude, formData.longitude]);
+  }, [isAddressReady, addressState]);
 
   // (removed) auto-populate from postal code
 
@@ -359,47 +359,12 @@ export default function AddClient() {
                 size="sm"
                 variant="outline"
                 disabled={geoLoading}
-                onClick={async () => {
-                  try {
-                    setGeoStatus('Geocoding address...');
-                    setGeoLoading(true);
-                    const street = [formData.addressLine1, formData.addressLine2, formData.landmark].filter(Boolean).join(', ');
-                    const ready =
-                      street.trim().length > 5 &&
-                      formData.city.trim().length > 1 &&
-                      formData.state.trim().length > 1 &&
-                      formData.postalCode.trim().length > 2 &&
-                      formData.country.trim().length > 1;
-                    if (!ready) {
-                      setGeoStatus('Enter address, city, state, PIN code, and country to geocode');
-                      setGeoLoading(false);
-                      return;
-                    }
-                    let result = await geocodeAddress({
-                      street,
-                      city: formData.city,
-                      state: formData.state,
-                      postalCode: formData.postalCode,
-                      country: formData.country
-                    });
-                    if (result) {
-                      setFormData(prev => ({
-                        ...prev,
-                        latitude: result.lat || '',
-                        longitude: result.lon || ''
-                      }));
-
-                      setGeoStatus(`Coords set: ${result.lat}, ${result.lon}`);
-                    } else {
-                      setFormData(prev => ({ ...prev, latitude: '', longitude: '' }));
-                      setGeoStatus('No result found. Enter coordinates manually.');
-                    }
-                  } catch (err) {
-                    setFormData(prev => ({ ...prev, latitude: '', longitude: '' }));
-                    setGeoStatus('Geocoding failed. Enter coordinates manually.');
-                  } finally {
-                    setGeoLoading(false);
+                onClick={() => {
+                  if (!isAddressReady) {
+                    setGeoStatus('Enter address, city, state, PIN code, and country to geocode');
+                    return;
                   }
+                  performGeocode();
                 }}
               >
                 <MapPin className="w-4 h-4 mr-2" />

@@ -14,19 +14,27 @@ const WhatsAppIcon = ({ className = '' }) => (
 
 const normalizePhoneNumber = (raw) => {
   if (!raw) return null;
-  const digits = raw.replace(/[^\d]/g, '');
-  if (digits.length < 10) return null;
-  return digits.startsWith('91') ? digits : `91${digits}`.slice(-12);
+  try {
+    const digits = String(raw).replace(/[^\d]/g, '');
+    if (digits.length < 10) return null;
+    return digits.startsWith('91') ? digits : `91${digits}`.slice(-12);
+  } catch {
+    return null;
+  }
 };
 
 const formatPhone = (raw) => {
   if (!raw) return '';
   const digits = raw.replace(/[^\d]/g, '');
   if (digits.length < 10) return raw;
-  if (digits.length === 10) return `+91 ${digits.slice(0,5)} ${digits.slice(5)}`;
-  if (digits.length === 12 && digits.startsWith('91')) return `+${digits.slice(0,2)} ${digits.slice(2,7)} ${digits.slice(7)}`;
-  if (digits.length === 13 && digits.startsWith('091')) return `+${digits.slice(1,3)} ${digits.slice(3,8)} ${digits.slice(8)}`;
-  return raw;
+  
+  const formatters = {
+    10: () => `+91 ${digits.slice(0,5)} ${digits.slice(5)}`,
+    12: () => digits.startsWith('91') ? `+${digits.slice(0,2)} ${digits.slice(2,7)} ${digits.slice(7)}` : raw,
+    13: () => digits.startsWith('091') ? `+${digits.slice(1,3)} ${digits.slice(3,8)} ${digits.slice(8)}` : raw
+  };
+  
+  return formatters[digits.length]?.() || raw;
 };
 
 const buildWhatsAppLink = (raw) => {
@@ -189,6 +197,21 @@ export default function Customers() {
     setEditingCustomer(null);
     setSelectedCustomer(null);
   };
+
+  const getEditFormData = (customer) => ({
+    name: customer.name || '',
+    type: customer.type || '',
+    phone: customer.phone || '',
+    contactPerson: customer.contact_person || customer.contactPerson || '',
+    email: customer.email || '',
+    address: customer.address || '',
+    city: customer.city || '',
+    state: customer.state || '',
+    postalCode: customer.postalCode || '',
+    country: customer.country || 'India',
+    latitude: customer.latitude?.toString() || '',
+    longitude: customer.longitude?.toString() || ''
+  });
 
   const handleUpdateClient = async (form) => {
     if (!editingCustomer) return;
@@ -373,74 +396,7 @@ export default function Customers() {
               )}
             </div>
 
-            <div className="divide-y divide-slate-100">
-              {selectedCustomer.address && (
-                <div className="py-3 flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
-                    <MapPin className="w-4 h-4 text-slate-500" />
-                  </div>
-                  <div className="text-sm text-slate-700 leading-relaxed">
-                    <div className="font-medium text-slate-900">Address</div>
-                    <div>{selectedCustomer.address}</div>
-                  </div>
-                </div>
-              )}
-              {selectedCustomer.phone && (
-                <div className="py-3 flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
-                    <Phone className="w-4 h-4 text-slate-500" />
-                  </div>
-                  <div className="text-sm text-slate-700 leading-relaxed">
-                    <div className="font-medium text-slate-900">Phone</div>
-                    <div>{selectedCustomer.phone}</div>
-                  </div>
-                </div>
-              )}
-              {selectedCustomer.type && (
-                <div className="py-3 flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
-                    <UserIcon className="w-4 h-4 text-slate-500" />
-                  </div>
-                  <div className="text-sm text-slate-700 leading-relaxed">
-                    <div className="font-medium text-slate-900">Type</div>
-                    <div>{selectedCustomer.type}</div>
-                  </div>
-                </div>
-              )}
-              {(selectedCustomer.contact_person || selectedCustomer.contactPerson) && (
-                <div className="py-3 flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
-                    <UserIcon className="w-4 h-4 text-slate-500" />
-                  </div>
-                  <div className="text-sm text-slate-700 leading-relaxed">
-                    <div className="font-medium text-slate-900">Contact</div>
-                    <div>{selectedCustomer.contact_person || selectedCustomer.contactPerson}</div>
-                  </div>
-                </div>
-              )}
-              {selectedCustomer.email && (
-                <div className="py-3 flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
-                    <Mail className="w-4 h-4 text-slate-500" />
-                  </div>
-                  <div className="text-sm text-slate-700 leading-relaxed">
-                    <div className="font-medium text-slate-900">Email</div>
-                    <div>{selectedCustomer.email}</div>
-                  </div>
-                </div>
-              )}
-              {selectedCustomer.latitude && selectedCustomer.longitude && (
-                <div className="py-3 flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
-                    <Navigation className="w-4 h-4 text-slate-500" />
-                  </div>
-                  <div className="text-sm text-slate-700 leading-relaxed">
-                    <div className="font-medium text-slate-900">Coordinates</div>
-                    <div>{selectedCustomer.latitude}, {selectedCustomer.longitude}</div>
-                  </div>
-                </div>
-              )}
-            </div>
+            <CustomerDetails customer={selectedCustomer} />
           </div>
         </div>
       )}
@@ -449,20 +405,7 @@ export default function Customers() {
         <ClientFormModal
           open={true}
           title="Edit Client"
-          initialData={{
-            name: editingCustomer.name || '',
-            type: editingCustomer.type || '',
-            phone: editingCustomer.phone || '',
-            contactPerson: editingCustomer.contact_person || editingCustomer.contactPerson || '',
-            email: editingCustomer.email || '',
-            address: editingCustomer.address || '',
-            city: editingCustomer.city || '',
-            state: editingCustomer.state || '',
-            postalCode: editingCustomer.postalCode || '',
-            country: editingCustomer.country || 'India',
-            latitude: editingCustomer.latitude?.toString() || '',
-            longitude: editingCustomer.longitude?.toString() || ''
-          }}
+          initialData={getEditFormData(editingCustomer)}
           onClose={closeEditModal}
           onSubmit={handleUpdateClient}
           submitting={savingEdit}
@@ -473,7 +416,16 @@ export default function Customers() {
 }
 
 function CustomersList({ customers, filteredEntries, searchQuery, user, onAddClient, onSelectCustomer, onResetFilters }) {
-  if (!customers || customers.length === 0) {
+  const allCustomers = useMemo(() => 
+    filteredEntries.flatMap(([, cityCustomers]) => cityCustomers),
+    [filteredEntries]
+  );
+
+  const hasNoCustomers = !customers || customers.length === 0;
+  const hasNoFilteredResults = filteredEntries.length === 0;
+  const isAdmin = user?.role === 'admin';
+
+  if (hasNoCustomers) {
     return (
       <div className="text-center text-slate-600 py-10 bg-white rounded-xl shadow-sm border border-slate-100">
         <h3 className="text-lg font-semibold text-slate-900 mb-4">No customers yet</h3>
@@ -488,7 +440,7 @@ function CustomersList({ customers, filteredEntries, searchQuery, user, onAddCli
     );
   }
 
-  if (filteredEntries.length === 0) {
+  if (hasNoFilteredResults) {
     return (
       <Card className="p-12 text-center shadow-lg bg-white/80 backdrop-blur-sm rounded-2xl">
         <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 mx-auto flex items-center justify-center mb-6">
@@ -498,7 +450,7 @@ function CustomersList({ customers, filteredEntries, searchQuery, user, onAddCli
         <p className="text-slate-500 mb-6 max-w-md mx-auto">
           {searchQuery ? 'Try adjusting your search terms or filters' : 'Add your first client to get started'}
         </p>
-        {user?.role === 'admin' && (
+        {isAdmin && (
           <Button
             className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-6 py-2 rounded-lg transition-all duration-200 transform hover:scale-105"
             onClick={() => {
@@ -514,13 +466,40 @@ function CustomersList({ customers, filteredEntries, searchQuery, user, onAddCli
     );
   }
 
-  const allCustomers = filteredEntries.flatMap(([, cityCustomers]) => cityCustomers);
-
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {allCustomers.map(customer => (
         <CustomerCard key={customer.id} customer={customer} onSelect={onSelectCustomer} />
       ))}
+    </div>
+  );
+}
+
+function CustomerDetails({ customer }) {
+  const details = [
+    { key: 'address', label: 'Address', value: customer.address, icon: MapPin },
+    { key: 'phone', label: 'Phone', value: customer.phone, icon: Phone },
+    { key: 'type', label: 'Type', value: customer.type, icon: UserIcon },
+    { key: 'contact', label: 'Contact', value: customer.contact_person || customer.contactPerson, icon: UserIcon },
+    { key: 'email', label: 'Email', value: customer.email, icon: Mail },
+    { key: 'coords', label: 'Coordinates', value: customer.latitude && customer.longitude ? `${customer.latitude}, ${customer.longitude}` : null, icon: Navigation }
+  ];
+
+  return (
+    <div className="divide-y divide-slate-100">
+      {details.map(({ key, label, value, icon: Icon }) => 
+        value && (
+          <div key={key} className="py-3 flex items-start gap-3">
+            <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center">
+              <Icon className="w-4 h-4 text-slate-500" />
+            </div>
+            <div className="text-sm text-slate-700 leading-relaxed">
+              <div className="font-medium text-slate-900">{label}</div>
+              <div>{value}</div>
+            </div>
+          </div>
+        )
+      )}
     </div>
   );
 }

@@ -36,11 +36,7 @@ export default function EmployeeDashboard() {
     );
   }
   
-  useEffect(() => {
-    loadData();
-  }, [user]);
-  
-  const calculateDistance = (lat1, lon1, lat2, lon2) => {
+  const calculateDistance = useMemo(() => (lat1, lon1, lat2, lon2) => {
     const R = 6371e3;
     const φ1 = lat1 * Math.PI/180;
     const φ2 = lat2 * Math.PI/180;
@@ -49,13 +45,31 @@ export default function EmployeeDashboard() {
     const a = Math.sin(Δφ/2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ/2) ** 2;
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     return Math.round(R * c);
-  };
+  }, []);
+
+  const loadData = useMemo(() => async () => {
+    try {
+      setAttendanceLoading(true);
+      const todayAttendance = await getTodayAttendance();
+      const todayVisits = await getTodayVisits();
+      setAttendance(todayAttendance);
+      setVisits(todayVisits);
+    } catch (error) {
+      console.error('Failed to load dashboard data:', error);
+    } finally {
+      setAttendanceLoading(false);
+    }
+  }, [getTodayAttendance, getTodayVisits]);
+
+  useEffect(() => {
+    loadData();
+  }, [user, loadData]);
 
   useEffect(() => {
     if (!customers?.length) return;
     
     let isMounted = true;
-    const watchId = navigator.geolocation.getCurrentPosition(
+    navigator.geolocation.getCurrentPosition(
       (position) => {
         if (!isMounted) return;
         const loc = {
@@ -91,21 +105,7 @@ export default function EmployeeDashboard() {
     return () => {
       isMounted = false;
     };
-  }, [customers]);
-
-  const loadData = async () => {
-    try {
-      setAttendanceLoading(true);
-      const todayAttendance = await getTodayAttendance();
-      const todayVisits = await getTodayVisits();
-      setAttendance(todayAttendance);
-      setVisits(todayVisits);
-    } catch (error) {
-      console.error('Failed to load dashboard data:', error);
-    } finally {
-      setAttendanceLoading(false);
-    }
-  };
+  }, [customers, calculateDistance]);
   const [showCheckIn, setShowCheckIn] = useState(false);
   const [showCheckOut, setShowCheckOut] = useState(false);
   
@@ -132,16 +132,24 @@ export default function EmployeeDashboard() {
   }).format(new Date());
 
   const handleCheckIn = async (locationData) => {
-    await checkIn(locationData);
-    setShowCheckIn(false);
-    loadData();
+    try {
+      await checkIn(locationData);
+      setShowCheckIn(false);
+      loadData();
+    } catch (error) {
+      console.error('Check-in failed:', error);
+    }
   };
 
   const handleCheckOut = async (locationData) => {
     if (attendance) {
-      await checkOut(attendance.id, locationData);
-      setShowCheckOut(false);
-      loadData();
+      try {
+        await checkOut(attendance.id, locationData);
+        setShowCheckOut(false);
+        loadData();
+      } catch (error) {
+        console.error('Check-out failed:', error);
+      }
     }
   };
   const sanitizeText = (text) => {
@@ -522,7 +530,13 @@ function VisitCard({ visit, onClick }) {
               </h4>
               <p className="text-sm text-slate-500 flex items-center gap-1 mt-1">
                 <Clock className="w-3 h-3" />
-                {formatDateTime(visit.created_at)}
+                {(() => {
+                  try {
+                    return formatDateTime(visit.created_at);
+                  } catch {
+                    return sanitizeText(visit.created_at) || 'Unknown time';
+                  }
+                })()}
               </p>
             </div>
             <Badge className={`text-xs px-2 py-1 transition-all duration-300 group-hover:scale-105 ${
@@ -537,12 +551,12 @@ function VisitCard({ visit, onClick }) {
           <div className="flex flex-wrap gap-2 text-xs">
             {visit.visit_type && (
               <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded-md border border-blue-100">
-                {visit.visit_type}
+                {sanitizeText(visit.visit_type)}
               </span>
             )}
             {visit.visit_outcome && (
               <span className="bg-slate-100 text-slate-700 px-2 py-1 rounded-md border border-slate-200">
-                {visit.visit_outcome}
+                {sanitizeText(visit.visit_outcome)}
               </span>
             )}
             {visit.order_value && !isNaN(Number(visit.order_value)) && (

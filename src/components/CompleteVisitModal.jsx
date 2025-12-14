@@ -118,8 +118,12 @@ export default function CompleteVisitModal({ isOpen, onClose, onSuccess, visitId
             <Button 
               variant="ghost" 
               size="sm" 
-              onClick={onClose}
-              className="text-white hover:bg-white/10"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onClose();
+              }}
+              className="text-white hover:bg-white/10 relative z-10"
             >
               <X className="w-5 h-5" />
             </Button>

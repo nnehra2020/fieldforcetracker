@@ -277,8 +277,9 @@ export default function EnhancedNewVisit() {
               <h3 className="font-semibold text-slate-800">Visit Photo *</h3>
             </div>
             <div className="flex items-center justify-end gap-2 mb-2">
-              <span className="text-sm text-slate-600">Front camera</span>
+              <label htmlFor="frontCamera" className="text-sm text-slate-600">Front camera</label>
               <input
+                id="frontCamera"
                 type="checkbox"
                 checked={useFrontCamera}
                 onChange={(e) => setUseFrontCamera(e.target.checked)}

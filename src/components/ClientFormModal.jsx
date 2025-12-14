@@ -123,7 +123,6 @@ export default function ClientFormModal({
             <div>
               <h4 className="text-sm font-semibold text-slate-800 mb-3">Basic Information</h4>
               <div className="space-y-3">
-                // amazonq-ignore-next-line
                 <div className="space-y-1">
                   <span className="text-sm font-medium text-slate-700">Company Name *</span>
                   <input
@@ -136,7 +135,6 @@ export default function ClientFormModal({
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">Type</span>
                     <select
@@ -151,7 +149,6 @@ export default function ClientFormModal({
                       ))}
                     </select>
                   </div>
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">Phone</span>
                     <input
@@ -164,7 +161,6 @@ export default function ClientFormModal({
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">Contact Person</span>
                     <input
@@ -175,8 +171,6 @@ export default function ClientFormModal({
                       placeholder="Primary contact name"
                     />
                   </div>
-                  // amazonq-ignore-next-line
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">Email</span>
                     <input
@@ -197,7 +191,6 @@ export default function ClientFormModal({
             <div>
               <h4 className="text-sm font-semibold text-slate-800 mb-3">Address Information</h4>
               <div className="space-y-3">
-                // amazonq-ignore-next-line
                 <div className="space-y-1">
                   <span className="text-sm font-medium text-slate-700">Street Address *</span>
                   <input
@@ -210,7 +203,6 @@ export default function ClientFormModal({
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">City</span>
                     <input
@@ -221,7 +213,6 @@ export default function ClientFormModal({
                       placeholder="Mumbai"
                     />
                   </div>
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">State</span>
                     <input
@@ -234,7 +225,6 @@ export default function ClientFormModal({
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">Postal Code</span>
                     <input
@@ -245,7 +235,6 @@ export default function ClientFormModal({
                       placeholder="400001"
                     />
                   </div>
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">Country</span>
                     <input
@@ -290,7 +279,6 @@ export default function ClientFormModal({
                   </div>
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">Latitude</span>
                     <input
@@ -301,7 +289,6 @@ export default function ClientFormModal({
                       placeholder="e.g., 19.0760"
                     />
                   </div>
-                  // amazonq-ignore-next-line
                   <div className="space-y-1">
                     <span className="text-sm font-medium text-slate-700">Longitude</span>
                     <input

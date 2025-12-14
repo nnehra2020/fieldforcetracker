@@ -5,6 +5,25 @@ import { MapPin, AlertTriangle, CheckCircle2, Clock } from "lucide-react";
 export default function LocationVerification({ visitLocation, customerLocation, timestamp }) {
   if (!visitLocation || !customerLocation) return null;
 
+  // Validate coordinates
+  const isValidCoordinate = (lat, lon) => {
+    return typeof lat === 'number' && typeof lon === 'number' &&
+           lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180 &&
+           !isNaN(lat) && !isNaN(lon);
+  };
+
+  if (!isValidCoordinate(visitLocation.latitude, visitLocation.longitude) ||
+      !isValidCoordinate(customerLocation.latitude, customerLocation.longitude)) {
+    return (
+      <div className="border rounded-lg p-4 text-red-600 bg-red-50 border-red-200">
+        <div className="flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5" />
+          <span className="font-semibold">Invalid Location Data</span>
+        </div>
+      </div>
+    );
+  }
+
   // Calculate distance between visit and customer location
   const calculateDistance = (lat1, lon1, lat2, lon2) => {
     const R = 6371e3; // Earth's radius in meters

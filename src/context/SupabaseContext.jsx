@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { toLocalDateString, getLocalDayRange } from '../utils/dateUtils.js';
+import { calculateDistance } from '../utils/geocode.js';
 
 const SupabaseContext = createContext();
 
@@ -22,7 +23,6 @@ export const SupabaseProvider = ({ children }) => {
 
 
   useEffect(() => {
-    loadCustomers();
     handleAuthSession();
   }, []);
 
@@ -43,6 +43,7 @@ export const SupabaseProvider = ({ children }) => {
       
       if (session?.user) {
         await handleOAuthUser(session.user);
+        await loadCustomers();
       }
       
       // Listen for auth state changes
@@ -52,6 +53,7 @@ export const SupabaseProvider = ({ children }) => {
             case 'SIGNED_IN':
               if (session?.user) {
                 await handleOAuthUser(session.user);
+                await loadCustomers();
               }
               break;
             case 'SIGNED_OUT':
@@ -327,6 +329,7 @@ export const SupabaseProvider = ({ children }) => {
 
       // Load user data
       await loadUser(email);
+      await loadCustomers();
       return true;
     } catch (error) {
       console.error('Login error:', error);
@@ -356,10 +359,11 @@ export const SupabaseProvider = ({ children }) => {
 
   const loadCustomers = async () => {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('customers')
         .select('*')
         .order('name');
+      if (error) throw error;
       setCustomers(data || []);
     } catch (error) {
       console.error('Error loading customers:', error);
@@ -370,7 +374,7 @@ export const SupabaseProvider = ({ children }) => {
     if (!user) return;
     
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('attendance')
         .insert({
           user_id: user.id,
@@ -384,15 +388,17 @@ export const SupabaseProvider = ({ children }) => {
         .select()
         .single();
       
+      if (error) throw error;
       return data;
     } catch (error) {
       console.error('Error checking in:', error);
+      throw error;
     }
   };
 
   const checkOut = async (attendanceId, locationData) => {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('attendance')
         .update({
           check_out_time: new Date().toISOString(),
@@ -405,9 +411,11 @@ export const SupabaseProvider = ({ children }) => {
         .select()
         .single();
       
+      if (error) throw error;
       return data;
     } catch (error) {
       console.error('Error checking out:', error);
+      throw error;
     }
   };
 
@@ -487,21 +495,7 @@ export const SupabaseProvider = ({ children }) => {
       visitData.notes || null
     ].filter(Boolean).join('\n');
     
-    // Calculate distance
-    const calculateDistance = (lat1, lon1, lat2, lon2) => {
-      const R = 6371e3;
-      const φ1 = lat1 * Math.PI/180;
-      const φ2 = lat2 * Math.PI/180;
-      const Δφ = (lat2-lat1) * Math.PI/180;
-      const Δλ = (lon2-lon1) * Math.PI/180;
 
-      const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
-                Math.cos(φ1) * Math.cos(φ2) *
-                Math.sin(Δλ/2) * Math.sin(Δλ/2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-
-      return Math.round(R * c);
-    };
 
     const distance = customer ? calculateDistance(
       visitData.visitLocation.latitude,
@@ -560,15 +554,17 @@ export const SupabaseProvider = ({ children }) => {
     if (!user) return null;
     const todayStr = toLocalDateString();
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('attendance')
         .select('*')
         .eq('user_id', user.id)
         .eq('date', todayStr)
         .single();
       
+      if (error && error.code !== 'PGRST116') throw error;
       return data;
     } catch (error) {
+      console.error('Error loading today attendance:', error);
       return null;
     }
   };
@@ -577,7 +573,7 @@ export const SupabaseProvider = ({ children }) => {
     if (!user) return [];
     const { start, end } = getLocalDayRange(toLocalDateString());
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('visits')
         .select(`
           *,
@@ -588,6 +584,7 @@ export const SupabaseProvider = ({ children }) => {
         .lt('created_at', end.toISOString())
         .order('created_at', { ascending: false });
       
+      if (error) throw error;
       return data || [];
     } catch (error) {
       console.error('Error loading visits:', error);
@@ -600,7 +597,7 @@ export const SupabaseProvider = ({ children }) => {
       const targetDate = date || toLocalDateString();
       const { start: startDate, end: endDate } = getLocalDayRange(targetDate);
 
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('visits')
         .select(`
           *,
@@ -611,6 +608,7 @@ export const SupabaseProvider = ({ children }) => {
         .lt('created_at', endDate.toISOString())
         .order('created_at', { ascending: false });
       
+      if (error) throw error;
       return data || [];
     } catch (error) {
       console.error('Error loading all visits:', error);

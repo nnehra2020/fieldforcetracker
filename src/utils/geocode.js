@@ -10,50 +10,60 @@ export const geocodeAddress = async ({ street = '', city = '', state = '', posta
     'united states': 'us',
     usa: 'us',
     'united kingdom': 'gb',
-    // amazonq-ignore-next-line
-    // amazonq-ignore-next-line
     uk: 'gb',
     india: 'in'
   };
   const countryCode = countryCodeMap[normalize(country).toLowerCase()] || '';
   const fullQuery = [street, city, state, postalCode, country].filter(Boolean).join(', ');
 
-  const mapboxToken = import.meta?.env?.VITE_MAPBOX_TOKEN;
-  const locationIqKey = import.meta?.env?.VITE_LOCATIONIQ_TOKEN;
+  const mapboxToken = import.meta?.env?.VITE_MAPBOX_TOKEN || import.meta.env.VITE_MAPBOX_TOKEN;
+  const locationIqKey = import.meta?.env?.VITE_LOCATIONIQ_TOKEN || import.meta.env.VITE_LOCATIONIQ_TOKEN;
   const allowNominatim = false; // disable Nominatim in browser to avoid CORS issues
   const hasLocationIq = Boolean(locationIqKey);
   const hasMapbox = Boolean(mapboxToken);
   console.info('[geocode] start', {
     hasLocationIq,
     hasMapbox,
-    fullQueryLength: fullQuery.length
+    fullQueryLength: fullQuery.length,
+    locationIqKey: locationIqKey ? 'present' : 'missing',
+    mapboxToken: mapboxToken ? 'present' : 'missing'
   });
 
   const tryMapbox = async () => {
     if (!mapboxToken || !fullQuery) return null;
-    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(fullQuery)}.json?access_token=${mapboxToken}&limit=1${countryCode ? `&country=${countryCode}` : ''}`;
-    const res = await fetch(url, { headers });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const feature = data?.features?.[0];
-    if (!feature?.center) return null;
-    const hit = { lat: feature.center[1], lon: feature.center[0] };
-    logResult('mapbox', hit);
-    return hit;
+    try {
+      const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(fullQuery)}.json?access_token=${mapboxToken}&limit=1${countryCode ? `&country=${countryCode}` : ''}`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const feature = data?.features?.[0];
+      if (!feature?.center) return null;
+      const hit = { lat: feature.center[1], lon: feature.center[0] };
+      logResult('mapbox', hit);
+      return hit;
+    } catch (error) {
+      console.error('Mapbox geocoding error:', error);
+      return null;
+    }
   };
 
   const tryLocationIQ = async () => {
     if (!locationIqKey || !fullQuery) return null;
-    console.info('[geocode] calling locationiq');
-    const url = `https://us1.locationiq.com/v1/search?key=${locationIqKey}&q=${encodeURIComponent(fullQuery)}&format=json&limit=1`;
-    const res = await fetch(url, { headers });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (data && data[0]) {
-      logResult('locationiq', data[0]);
-      return data[0];
+    try {
+      console.info('[geocode] calling locationiq');
+      const url = `https://us1.locationiq.com/v1/search?key=${locationIqKey}&q=${encodeURIComponent(fullQuery)}&format=json&limit=1`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data[0]) {
+        logResult('locationiq', data[0]);
+        return data[0];
+      }
+      return null;
+    } catch (error) {
+      console.error('LocationIQ geocoding error:', error);
+      return null;
     }
-    return null;
   };
 
 
@@ -65,4 +75,19 @@ export const geocodeAddress = async ({ street = '', city = '', state = '', posta
   if (result) return result;
 
   return null;
+};
+
+export const calculateDistance = (lat1, lon1, lat2, lon2) => {
+  const R = 6371e3;
+  const φ1 = lat1 * Math.PI/180;
+  const φ2 = lat2 * Math.PI/180;
+  const Δφ = (lat2-lat1) * Math.PI/180;
+  const Δλ = (lon2-lon1) * Math.PI/180;
+
+  const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+            Math.cos(φ1) * Math.cos(φ2) *
+            Math.sin(Δλ/2) * Math.sin(Δλ/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+  return Math.round(R * c);
 };

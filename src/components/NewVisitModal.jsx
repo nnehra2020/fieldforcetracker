@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSupabase } from '../context/SupabaseContext.jsx';
 import { Button } from "@/components/ui/button.jsx";
 import { Card } from "@/components/ui/card.jsx";
@@ -29,6 +29,20 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
     { id: 'demo', name: 'Product Demo', icon: Building2 }
   ];
 
+  const resetForm = useCallback(() => {
+    setSelectedCustomer('');
+    setVisitType('');
+    setVisitPurpose('');
+    setOutcome('');
+    setOrderValue('');
+    setNotes('');
+    setPhotoData(null);
+    setRequirements('');
+    setAttendanceAllowed(false);
+    setBlockingMessage('');
+    setSubmitError('');
+  }, []);
+
   const handlePhotoCapture = (capturedData) => {
     setPhotoData(capturedData);
   };
@@ -52,16 +66,7 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
         overrideReason: null
       });
 
-      // Reset form
-      setSelectedCustomer('');
-      setVisitType('');
-      setVisitPurpose('');
-      setOutcome('');
-      setOrderValue('');
-      setNotes('');
-      setPhotoData(null);
-      setRequirements('');
-      
+      resetForm();
       onSuccess?.();
       onClose();
     } catch (error) {
@@ -99,24 +104,14 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
     if (!customers || customers.length === 0) {
       loadCustomers();
     }
-  }, [isOpen, getTodayAttendance, customers, loadCustomers]);
+  }, [isOpen, getTodayAttendance, customers]);
 
   // Reset form when modal closes
   useEffect(() => {
     if (!isOpen) {
-      setSelectedCustomer('');
-      setVisitType('');
-      setVisitPurpose('');
-      setOutcome('');
-      setOrderValue('');
-      setNotes('');
-      setPhotoData(null);
-      setRequirements('');
-      setAttendanceAllowed(false);
-      setBlockingMessage('');
-      setSubmitError('');
+      resetForm();
     }
-  }, [isOpen]);
+  }, [isOpen, resetForm]);
 
   return (
     <div className={`fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 transition-all duration-300 ${isOpen ? 'opacity-100 backdrop-blur-sm' : 'opacity-0 pointer-events-none backdrop-blur-none'}`}>
