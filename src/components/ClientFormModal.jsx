@@ -19,11 +19,13 @@ const emptyForm = {
   phone: '',
   contactPerson: '',
   email: '',
-  address: '',
+  houseNo: '',
+  streetArea: '',
+  landmark: '',
   city: '',
   state: '',
-  postalCode: '',
-  country: '',
+  pinCode: '',
+  country: 'India',
   latitude: '',
   longitude: ''
 };
@@ -58,7 +60,7 @@ export default function ClientFormModal({
 
   const handleGeocode = async () => {
     setGeoStatus('');
-    const ready = form.address && form.city && form.state && form.postalCode && form.country;
+    const ready = form.houseNo && form.streetArea && form.city && form.state && form.pinCode && form.country;
     if (!ready) {
       setGeoStatus('Enter address, city, state, PIN code, and country to geocode');
       return;
@@ -67,10 +69,10 @@ export default function ClientFormModal({
       setGeoLoading(true);
       setGeoStatus('Geocoding address...');
       const result = await geocodeAddress({
-        street: form.address,
+        street: [form.houseNo, form.streetArea, form.landmark].filter(Boolean).join(', '),
         city: form.city,
         state: form.state,
-        postalCode: form.postalCode,
+        postalCode: form.pinCode,
         country: form.country
       });
       if (result) {
@@ -192,59 +194,109 @@ export default function ClientFormModal({
               <h4 className="text-sm font-semibold text-slate-800 mb-3">Address Information</h4>
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <span className="text-sm font-medium text-slate-700">Street Address *</span>
+                  <span className="text-sm font-medium text-slate-700">House/Flat/Building No. *</span>
                   <input
-                    name="address"
-                    value={form.address}
+                    name="houseNo"
+                    value={form.houseNo}
                     onChange={handleChange}
                     className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="Street / Building / Area"
+                    placeholder="123, A-Block, 2nd Floor"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-sm font-medium text-slate-700">Street/Road/Area/Locality *</span>
+                  <input
+                    name="streetArea"
+                    value={form.streetArea}
+                    onChange={handleChange}
+                    className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="MG Road, Sector 15, Koramangala"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-sm font-medium text-slate-700">Landmark</span>
+                  <input
+                    name="landmark"
+                    value={form.landmark}
+                    onChange={handleChange}
+                    className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="Near Metro Station, Opposite Mall"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-sm font-medium text-slate-700">City/Town *</span>
+                  <input
+                    name="city"
+                    value={form.city}
+                    onChange={handleChange}
+                    className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="Bangalore, Mumbai, Pune"
                     required
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <span className="text-sm font-medium text-slate-700">City</span>
-                    <input
-                      name="city"
-                      value={form.city}
-                      onChange={handleChange}
-                      className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Mumbai"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-sm font-medium text-slate-700">State</span>
-                    <input
+                    <span className="text-sm font-medium text-slate-700">State/UT *</span>
+                    <select
                       name="state"
                       value={form.state}
                       onChange={handleChange}
+                      className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      required
+                    >
+                      <option value="">Select State</option>
+                      <option value="Andhra Pradesh">Andhra Pradesh</option>
+                      <option value="Karnataka">Karnataka</option>
+                      <option value="Maharashtra">Maharashtra</option>
+                      <option value="Tamil Nadu">Tamil Nadu</option>
+                      <option value="Gujarat">Gujarat</option>
+                      <option value="Rajasthan">Rajasthan</option>
+                      <option value="Uttar Pradesh">Uttar Pradesh</option>
+                      <option value="West Bengal">West Bengal</option>
+                      <option value="Madhya Pradesh">Madhya Pradesh</option>
+                      <option value="Bihar">Bihar</option>
+                      <option value="Haryana">Haryana</option>
+                      <option value="Punjab">Punjab</option>
+                      <option value="Odisha">Odisha</option>
+                      <option value="Kerala">Kerala</option>
+                      <option value="Jharkhand">Jharkhand</option>
+                      <option value="Assam">Assam</option>
+                      <option value="Chhattisgarh">Chhattisgarh</option>
+                      <option value="Himachal Pradesh">Himachal Pradesh</option>
+                      <option value="Uttarakhand">Uttarakhand</option>
+                      <option value="Goa">Goa</option>
+                      <option value="Delhi">Delhi</option>
+                      <option value="Chandigarh">Chandigarh</option>
+                      <option value="Puducherry">Puducherry</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-sm font-medium text-slate-700">PIN Code *</span>
+                    <input
+                      name="pinCode"
+                      value={form.pinCode}
+                      onChange={(e) => {
+                        const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+                        setForm({...form, pinCode: value});
+                      }}
                       className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Maharashtra"
+                      placeholder="560001"
+                      maxLength={6}
+                      required
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <span className="text-sm font-medium text-slate-700">Postal Code</span>
-                    <input
-                      name="postalCode"
-                      value={form.postalCode}
-                      onChange={handleChange}
-                      className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="400001"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-sm font-medium text-slate-700">Country</span>
-                    <input
-                      name="country"
-                      value={form.country}
-                      onChange={handleChange}
-                      className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="India"
-                    />
-                  </div>
+                <div className="space-y-1">
+                  <span className="text-sm font-medium text-slate-700">Country</span>
+                  <input
+                    name="country"
+                    value={form.country}
+                    onChange={handleChange}
+                    className="w-full border border-slate-300 rounded-lg px-4 py-3 text-sm bg-slate-50 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    disabled
+                  />
                 </div>
               </div>
             </div>
