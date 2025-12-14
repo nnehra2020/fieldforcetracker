@@ -1,15 +1,17 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Button } from "@/components/ui/button.jsx";
-import { Camera, MapPin, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Camera, X, RotateCcw, Loader2, CheckCircle2, AlertTriangle, FlipHorizontal } from "lucide-react";
 
 export default function CameraCapture({ onCapture, buttonText = "Take Photo", required = false, disabled = false, facingMode = 'environment' }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [captured, setCaptured] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
+  const [currentFacingMode, setCurrentFacingMode] = useState(facingMode);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const [stream, setStream] = useState(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const getLocation = () => {
     return new Promise((resolve, reject) => {
@@ -49,11 +51,10 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
     }
   };
 
-  const startCamera = async () => {
+  const startCamera = async (facingModeToUse = currentFacingMode) => {
     setLoading(true);
     setError(null);
     
-    // Check if camera is available
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setError('Camera not supported on this device');
       setLoading(false);
@@ -61,70 +62,62 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
     }
     
     try {
-      console.log('Requesting camera access...');
-      const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { 
-          facingMode, 
-          width: { ideal: 1280 }, 
-          height: { ideal: 720 }
-        }
-      });
+      // Stop existing stream
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
       
-      console.log('Camera access granted');
+      const constraints = {
+        video: {
+          facingMode: facingModeToUse,
+          width: { ideal: window.innerWidth },
+          height: { ideal: window.innerHeight },
+          aspectRatio: { ideal: 4/3 }
+        }
+      };
+      
+      const mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
       setStream(mediaStream);
       setShowCamera(true);
+      setIsFullscreen(true);
       
-      // Wait for video element to be rendered
+      // Prevent body scroll when camera is active
+      document.body.style.overflow = 'hidden';
+      
       setTimeout(() => {
         if (videoRef.current) {
           const videoEl = videoRef.current;
           videoEl.srcObject = mediaStream;
-          
-          const onLoaded = () => {
-            console.log('Video metadata loaded, starting playback');
-            videoEl.play()
-              .then(() => console.log('Video playing successfully'))
-              .catch(err => console.error('Video play error:', err));
-            videoEl.removeEventListener('loadedmetadata', onLoaded);
-          };
-          
-          videoEl.addEventListener('loadedmetadata', onLoaded);
-          
-          // Force immediate play attempt
-          setTimeout(() => {
-            if (videoEl.readyState >= 2) {
-              console.log('Force playing video');
-              videoEl.play().catch(console.error);
-            }
-          }, 100);
-        } else {
-          console.error('Video ref still null after timeout');
+          videoEl.play().catch(console.error);
         }
-      }, 50);
+      }, 100);
     } catch (err) {
-      console.error('Camera access error:', err);
-      let errorMessage = 'Camera access required for verification';
+      console.error('Camera error:', err);
+      let errorMessage = 'Camera access required';
       
       switch (err.name) {
         case 'NotAllowedError':
-          errorMessage = 'Camera access denied. Please allow camera permissions and try again.';
+          errorMessage = 'Please allow camera access';
           break;
         case 'NotFoundError':
-          errorMessage = 'No camera found on this device.';
+          errorMessage = 'No camera found';
           break;
         case 'NotReadableError':
-          errorMessage = 'Camera is being used by another application.';
-          break;
-        case 'OverconstrainedError':
-          errorMessage = 'Camera constraints not supported.';
+          errorMessage = 'Camera in use by another app';
           break;
         default:
-          errorMessage = `Camera error: ${err.message || 'Unknown error'}`;
+          errorMessage = 'Camera error occurred';
       }
       
       setError(errorMessage);
     }
     setLoading(false);
+  };
+  
+  const switchCamera = async () => {
+    const newFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+    setCurrentFacingMode(newFacingMode);
+    await startCamera(newFacingMode);
   };
 
   const capturePhoto = async () => {
@@ -181,7 +174,18 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
       stream.getTracks().forEach(track => track.stop());
     }
     setShowCamera(false);
+    setIsFullscreen(false);
+    document.body.style.overflow = 'auto';
   };
+  
+  useEffect(() => {
+    return () => {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+      document.body.style.overflow = 'auto';
+    };
+  }, [stream]);
 
   if (captured) {
     return (
@@ -207,44 +211,107 @@ export default function CameraCapture({ onCapture, buttonText = "Take Photo", re
       )}
 
       {showCamera ? (
-        <div className="space-y-4">
-          <div className="relative rounded-2xl overflow-hidden bg-slate-900 aspect-video min-h-[300px]">
+        <div className={`${isFullscreen ? 'fixed inset-0 z-50 bg-black' : 'space-y-4'}`}>
+          <div className={`relative ${isFullscreen ? 'w-full h-full' : 'rounded-2xl overflow-hidden bg-slate-900 aspect-video min-h-[300px]'}`}>
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
               className="w-full h-full object-cover"
-              style={{ display: 'block' }}
             />
-            <div className="absolute top-2 left-2 bg-black/50 text-white px-2 py-1 rounded text-xs">
-              Camera Active
-            </div>
+            
+            {/* Mobile Camera Controls Overlay */}
+            {isFullscreen && (
+              <>
+                {/* Top Controls */}
+                <div className="absolute top-0 left-0 right-0 p-4 bg-gradient-to-b from-black/50 to-transparent">
+                  <div className="flex justify-between items-center text-white">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={reset}
+                      className="text-white hover:bg-white/20 p-2"
+                    >
+                      <X className="w-6 h-6" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={switchCamera}
+                      className="text-white hover:bg-white/20 p-2"
+                    >
+                      <FlipHorizontal className="w-6 h-6" />
+                    </Button>
+                  </div>
+                </div>
+                
+                {/* Bottom Controls */}
+                <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/50 to-transparent">
+                  <div className="flex justify-center items-center">
+                    <div className="flex items-center gap-8">
+                      <Button
+                        variant="ghost"
+                        onClick={reset}
+                        className="text-white hover:bg-white/20 px-6 py-3"
+                      >
+                        Cancel
+                      </Button>
+                      
+                      {/* Large Capture Button */}
+                      <button
+                        onClick={capturePhoto}
+                        disabled={loading}
+                        className="w-20 h-20 rounded-full bg-white border-4 border-white shadow-lg active:scale-95 transition-transform flex items-center justify-center"
+                      >
+                        {loading ? (
+                          <Loader2 className="w-8 h-8 animate-spin text-gray-600" />
+                        ) : (
+                          <div className="w-16 h-16 rounded-full bg-white border-2 border-gray-300" />
+                        )}
+                      </button>
+                      
+                      <div className="w-16" /> {/* Spacer for symmetry */}
+                    </div>
+                  </div>
+                </div>
+                
+                {/* Focus indicator */}
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <div className="w-32 h-32 border-2 border-white/50 rounded-lg" />
+                </div>
+              </>
+            )}
           </div>
+          
           <canvas ref={canvasRef} className="hidden" />
-          <div className="flex gap-3">
-            <Button
-              onClick={capturePhoto}
-              disabled={loading}
-              className="flex-1 bg-emerald-600 hover:bg-emerald-700"
-            >
-              {loading ? (
-                <Loader2 className="w-5 h-5 animate-spin mr-2" />
-              ) : (
-                <Camera className="w-5 h-5 mr-2" />
-              )}
-              {loading ? "Capturing..." : "Take Photo"}
-            </Button>
-            <Button variant="outline" onClick={reset}>
-              Cancel
-            </Button>
-          </div>
+          
+          {/* Non-fullscreen controls */}
+          {!isFullscreen && (
+            <div className="flex gap-3">
+              <Button
+                onClick={capturePhoto}
+                disabled={loading}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+              >
+                {loading ? (
+                  <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                ) : (
+                  <Camera className="w-5 h-5 mr-2" />
+                )}
+                {loading ? "Capturing..." : "Take Photo"}
+              </Button>
+              <Button variant="outline" onClick={reset}>
+                Cancel
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <Button
-          onClick={startCamera}
+          onClick={() => startCamera()}
           disabled={loading || disabled}
-          className={`w-full h-14 text-base ${disabled ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white'}`}
+          className={`w-full h-14 text-base font-medium ${disabled ? 'bg-slate-200 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white active:bg-blue-800'} transition-colors`}
         >
           {loading ? (
             <Loader2 className="w-5 h-5 animate-spin mr-2" />
