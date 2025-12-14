@@ -24,17 +24,8 @@ export default function EmployeeDashboard() {
   const [showNewVisitModal, setShowNewVisitModal] = useState(false);
   const [showCompleteVisitModal, setShowCompleteVisitModal] = useState(false);
   const [selectedVisitId, setSelectedVisitId] = useState(null);
-  
-  if (loading || !user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <div className="w-10 h-10 animate-spin text-slate-400 mx-auto mb-4">⟳</div>
-          <p className="text-slate-500">Loading dashboard...</p>
-        </div>
-      </div>
-    );
-  }
+  const [showCheckIn, setShowCheckIn] = useState(false);
+  const [showCheckOut, setShowCheckOut] = useState(false);
   
   const calculateDistance = useMemo(() => (lat1, lon1, lat2, lon2) => {
     const R = 6371e3;
@@ -106,8 +97,17 @@ export default function EmployeeDashboard() {
       isMounted = false;
     };
   }, [customers, calculateDistance]);
-  const [showCheckIn, setShowCheckIn] = useState(false);
-  const [showCheckOut, setShowCheckOut] = useState(false);
+  
+  if (loading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center">
+          <div className="w-10 h-10 animate-spin text-slate-400 mx-auto mb-4">⟳</div>
+          <p className="text-slate-500">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
   
   const today = new Date().toISOString().split('T')[0];
   const todayVisits = visits.filter(v => v.created_at?.split('T')[0] === today);

@@ -22,7 +22,20 @@ export default function Login() {
   const [successMessage, setSuccessMessage] = useState('');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { login } = useSupabase();
+  const { login, isAuthenticated, user } = useSupabase();
+  
+  // Redirect when authenticated
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      const redirectPath = user.role === 'admin' ? '/admin-home' : '/employee-dashboard';
+      navigate(redirectPath, { replace: true });
+    }
+  }, [isAuthenticated, user, navigate]);
+  
+  // Don't render login form if already authenticated
+  if (isAuthenticated && user) {
+    return null;
+  }
   
   // Check for success message and clear errors when component mounts
   useEffect(() => {
@@ -112,12 +125,7 @@ export default function Login() {
       setLoading(false);
     } else {
       try {
-        const success = await login(email, password);
-        if (success) {
-          navigate('/dashboard');
-        } else {
-          setError('Invalid email or password');
-        }
+        await login(email, password);
       } catch (err) {
         setError(err.message || 'Login failed. Please try again.');
       }

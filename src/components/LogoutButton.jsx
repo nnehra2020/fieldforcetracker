@@ -2,16 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button.jsx';
 import { LogOut, AlertTriangle } from 'lucide-react';
 import { useSupabase } from '../context/SupabaseContext.jsx';
+import { useNavigate } from 'react-router-dom';
 
 export default function LogoutButton({ variant = "outline", size = "sm", className = "", showText = true }) {
   const { logout } = useSupabase();
+  const navigate = useNavigate();
   const [showConfirm, setShowConfirm] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
-      await logout();
+      logout();
+      navigate('/login', { replace: true });
     } catch (error) {
       console.error('Logout failed:', error);
     } finally {

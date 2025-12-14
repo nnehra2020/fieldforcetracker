@@ -122,7 +122,11 @@ function App() {
                 </ProtectedRoute>
               } />
               <Route path="/home" element={<Home />} />
-              <Route path="/employee-dashboard" element={<EmployeeDashboard />} />
+              <Route path="/employee-dashboard" element={
+                <ProtectedRoute>
+                  <EmployeeDashboard />
+                </ProtectedRoute>
+              } />
               <Route path="/team-dashboard" element={
                 <ProtectedRoute adminOnly={true}>
                   <AdminDashboard />

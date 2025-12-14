@@ -185,15 +185,6 @@ export const SupabaseProvider = ({ children }) => {
           role: user.role,
           timestamp: new Date().toISOString()
         });
-      } else {
-        // Update last login timestamp
-        await supabase
-          .from('users')
-          .update({ 
-            last_login: new Date().toISOString(),
-            is_active: true 
-          })
-          .eq('id', existingUser.id);
       }
       
       setUser(user);
@@ -330,6 +321,10 @@ export const SupabaseProvider = ({ children }) => {
       // Load user data
       await loadUser(email);
       await loadCustomers();
+      
+      // Ensure auth state is set
+      setUser(employee);
+      setIsAuthenticated(true);
       return true;
     } catch (error) {
       console.error('Login error:', error);
@@ -352,9 +347,6 @@ export const SupabaseProvider = ({ children }) => {
     
     // Sign out from Supabase (don't wait)
     supabase.auth.signOut().catch(console.error);
-    
-    // Use hash routing for GitHub Pages
-    window.location.hash = '#/login';
   };
 
   const loadCustomers = async () => {
