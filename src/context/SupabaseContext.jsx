@@ -354,7 +354,7 @@ export const SupabaseProvider = ({ children }) => {
     supabase.auth.signOut().catch(console.error);
     
     // Redirect immediately
-    window.location.href = '/fieldforcetracker/login';
+    window.location.href = '/fieldforcetracker/#/login';
   };
 
   const loadCustomers = async () => {
