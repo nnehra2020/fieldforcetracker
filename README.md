@@ -1,22 +1,22 @@
 # AutoRobotics Field Force Tracker
 
 ## 🚀 Live Demo
-**Demo URL**: https://your-app.vercel.app
+**Demo URL**: 
 
 ## 👥 Demo Accounts
 ### Sales Executive Accounts
 - **Rajesh Kumar (Western India)**
-  - Email: `rajesh.kumar@autorobotics.com`
-  - Password: `demo123`
+  - Email: `XXXXXXXXX`
+  - Password: `XXXXXXXXX`
 
 - **Priya Sharma (Northern India)**  
-  - Email: `priya.sharma@autorobotics.com`
-  - Password: `demo123`
+  - Email: `pXXXXXXXXX``
+  - Password: `XXXXXXXXX`
 
 ### Admin Account
 - **Admin Dashboard**
-  - Email: `admin@autorobotics.com`
-  - Password: `admin123`
+  - Email: `XXXXXXXXX``
+  - Password: `XXXXXXXXX``
 
 ## 📱 Key Features Demo
 1. **Employee Check-in/Check-out** with GPS location
