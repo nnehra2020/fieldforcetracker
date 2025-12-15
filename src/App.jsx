@@ -98,10 +98,18 @@ function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-10 h-10 animate-spin text-slate-400 mx-auto mb-4">⟳</div>
-          <p className="text-slate-500">Loading...</p>
+          <div className="w-20 h-20 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-2xl">
+            <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          </div>
+          <h1 className="text-2xl font-semibold text-white mb-3">AutoRobotics Field Tracker</h1>
+          <p className="text-white/70 mb-6">Initializing your workspace...</p>
+          <div className="flex items-center justify-center gap-1">
+            <div className="w-2 h-2 bg-white/60 rounded-full animate-pulse" style={{ animationDelay: '0ms' }} />
+            <div className="w-2 h-2 bg-white/60 rounded-full animate-pulse" style={{ animationDelay: '200ms' }} />
+            <div className="w-2 h-2 bg-white/60 rounded-full animate-pulse" style={{ animationDelay: '400ms' }} />
+          </div>
         </div>
       </div>
     );

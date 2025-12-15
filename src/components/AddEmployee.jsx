@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button.jsx";
 import { Card } from "@/components/ui/card.jsx";
 import { X, User, Mail, MapPin, Shield, CreditCard, Phone } from "lucide-react";
@@ -6,6 +6,13 @@ import { supabase } from '../lib/supabase.js';
 
 
 export default function AddEmployee({ onClose, onEmployeeAdded }) {
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, []);
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -77,12 +84,23 @@ export default function AddEmployee({ onClose, onEmployeeAdded }) {
   };
 
   const checkEmailExists = async (email) => {
-    const { data } = await supabase
-      .from('users')
-      .select('email')
-      .eq('email', email.toLowerCase().trim())
-      .maybeSingle();
-    return !!data;
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('email')
+        .eq('email', email.toLowerCase().trim())
+        .maybeSingle();
+      
+      if (error) {
+        console.error('Error checking email:', error);
+        throw error;
+      }
+      
+      return !!data;
+    } catch (error) {
+      console.error('Email check failed:', error);
+      throw error;
+    }
   };
 
   const createUserData = () => ({
@@ -94,14 +112,8 @@ export default function AddEmployee({ onClose, onEmployeeAdded }) {
     status: 'pending'
   });
 
-  const showSuccessMessage = (email) => {
-    const message = [
-      'Employee created with pending status!',
-      '',
-      `Employee must sign up with email: ${email}`,
-      'They will receive a verification email to activate their account.'
-    ].join('\n');
-    alert(message);
+  const showSuccessMessage = () => {
+    alert('Employee created with pending status!');
   };
 
   const handleSubmit = async (e) => {
@@ -113,25 +125,35 @@ export default function AddEmployee({ onClose, onEmployeeAdded }) {
       return;
     }
 
+    console.log('Starting employee creation...');
     setLoading(true);
     setError('');
 
     try {
+      console.log('Checking if email exists:', formData.email);
       const emailExists = await checkEmailExists(formData.email);
       if (emailExists) {
         throw new Error('An employee with this email already exists');
       }
 
       const userData = createUserData();
+      console.log('Creating user with data:', userData);
+      
       const { data: newUser, error: createError } = await supabase
         .from('users')
         .insert(userData)
         .select()
         .single();
 
-      if (createError) throw createError;
+      console.log('Supabase response:', { data: newUser, error: createError });
+      
+      if (createError) {
+        console.error('Supabase error:', createError);
+        throw createError;
+      }
 
-      showSuccessMessage(formData.email);
+      console.log('Employee created successfully:', newUser);
+      showSuccessMessage();
 
       onEmployeeAdded?.(newUser);
       onClose();
@@ -140,13 +162,14 @@ export default function AddEmployee({ onClose, onEmployeeAdded }) {
       console.error('Error creating employee:', err);
       setError(err?.message || 'Failed to create employee');
     } finally {
+      console.log('Setting loading to false');
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-      <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white">
+    <div className="fixed inset-0 bg-black/50 flex items-start justify-center p-4 z-50 overflow-y-auto">
+      <Card className="w-full max-w-2xl my-8 bg-white">
         <div className="p-6">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
@@ -382,23 +405,23 @@ export default function AddEmployee({ onClose, onEmployeeAdded }) {
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-6">
               <h4 className="font-medium text-blue-900 mb-2">Account Setup</h4>
               <p className="text-sm text-blue-700">
-                Employee will receive an invitation link to set up their password. Check console for demo link.
+                Employee will receive an invitation email to set up their password and complete account activation.
               </p>
             </div>
 
-            <div className="flex gap-3 pt-4">
+            <div className="flex flex-col sm:flex-row gap-3 pt-4">
               <Button
                 type="button"
                 variant="outline"
                 onClick={onClose}
-                className="flex-1"
+                className="flex-1 order-2 sm:order-1"
                 disabled={loading}
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="flex-1 bg-blue-600 hover:bg-blue-700"
+                className="flex-1 bg-blue-600 hover:bg-blue-700 order-1 sm:order-2"
                 disabled={loading}
               >
                 {loading ? 'Creating...' : 'Create Employee'}

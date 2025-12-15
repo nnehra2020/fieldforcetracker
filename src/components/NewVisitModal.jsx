@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button.jsx";
 import { Card } from "@/components/ui/card.jsx";
 import { Label } from "@/components/ui/label.jsx";
 import { Textarea } from "@/components/ui/textarea.jsx";
-import { X, Building2, Save, Camera, Users, Package, Wrench, Clock } from "lucide-react";
+import { X, Building2, Save, Camera, Users, Package, Wrench, Clock, Loader2 } from "lucide-react";
 import CameraCapture from "@/components/CameraCapture.jsx";
 
 export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
@@ -12,15 +12,12 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
   const [selectedCustomer, setSelectedCustomer] = useState('');
   const [visitType, setVisitType] = useState('');
   const [visitPurpose, setVisitPurpose] = useState('');
-  const [outcome, setOutcome] = useState('');
-  const [orderValue, setOrderValue] = useState('');
-  const [notes, setNotes] = useState('');
   const [photoData, setPhotoData] = useState(null);
-  const [requirements, setRequirements] = useState('');
   const [attendanceAllowed, setAttendanceAllowed] = useState(false);
   const [blockingMessage, setBlockingMessage] = useState('');
   const [submitError, setSubmitError] = useState('');
-  const [useFrontCamera, setUseFrontCamera] = useState(false);
+  const [saving, setSaving] = useState(false);
+
 
   const visitTypes = [
     { id: 'sales_call', name: 'Sales Call', icon: Users },
@@ -33,14 +30,11 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
     setSelectedCustomer('');
     setVisitType('');
     setVisitPurpose('');
-    setOutcome('');
-    setOrderValue('');
-    setNotes('');
     setPhotoData(null);
-    setRequirements('');
     setAttendanceAllowed(false);
     setBlockingMessage('');
     setSubmitError('');
+    setSaving(false);
   }, []);
 
   const handlePhotoCapture = (capturedData) => {
@@ -50,17 +44,14 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitError('');
-    if (!selectedCustomer || !visitType || !photoData) return;
+    if (!selectedCustomer || !visitType || !visitPurpose || !photoData || saving) return;
 
     try {
+      setSaving(true);
       const created = await addVisit({
         customerId: selectedCustomer,
         visitType,
         visitPurpose,
-        outcome,
-        orderValue,
-        notes,
-        requirements,
         visitLocation: photoData.location,
         photoData,
         overrideReason: null
@@ -71,13 +62,12 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
       onClose();
     } catch (error) {
       setSubmitError(error.message || 'Failed to save visit.');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const canChooseType = Boolean(selectedCustomer);
-  const canCapture = canChooseType && Boolean(visitType);
-  const canFillDetails = canCapture && Boolean(photoData);
-  const canSubmit = selectedCustomer && visitType && photoData;
+  const canSubmit = selectedCustomer && visitType && visitPurpose && photoData && !saving;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -187,7 +177,7 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
               </Card>
 
               {/* Visit Type */}
-              <Card className={`p-4 border border-slate-200 transition-all duration-500 hover:shadow-md ${!canChooseType ? 'opacity-60 pointer-events-none scale-95' : 'opacity-100 scale-100'}`}>
+              <Card className="p-4 border border-slate-200 transition-all duration-300 hover:shadow-md hover:border-blue-200">
                 <div className="space-y-4">
                   <div className="flex items-center gap-3">
                     <div className="p-2 rounded-lg bg-purple-50 transition-colors duration-200">
@@ -203,9 +193,12 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
                           key={type.id}
                           type="button"
                           onClick={() => setVisitType(type.id)}
+                          disabled={!selectedCustomer}
                           className={`p-4 rounded-lg border-2 transition-all duration-300 transform hover:scale-105 ${
                             visitType === type.id 
                               ? 'border-blue-500 bg-blue-50 shadow-lg scale-105' 
+                              : !selectedCustomer
+                              ? 'border-slate-200 opacity-50 cursor-not-allowed'
                               : 'border-slate-200 hover:border-blue-300 hover:shadow-md'
                           }`}
                         >
@@ -220,40 +213,24 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
                 </div>
               </Card>
 
-              {/* Photo Capture with Location */}
-              <Card className="p-4 border border-slate-200 transition-all duration-500 hover:shadow-md">
+              {/* Visit Purpose */}
+              <Card className="p-4 border border-slate-200 transition-all duration-300 hover:shadow-md hover:border-blue-200">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="p-2 rounded-lg bg-green-50 transition-colors duration-200">
-                    <Camera className="w-5 h-5 text-green-600" />
+                    <Package className="w-5 h-5 text-green-600" />
                   </div>
-                  <h3 className="font-medium text-slate-800">Visit Photo *</h3>
+                  <h3 className="font-medium text-slate-800">Visit Purpose</h3>
                 </div>
-                <div className="flex items-center justify-end gap-2 mb-2">
-                  <span className="text-sm text-slate-600">Front camera</span>
-                  <input
-                    type="checkbox"
-                    checked={useFrontCamera}
-                    onChange={(e) => setUseFrontCamera(e.target.checked)}
-                  />
-                </div>
-                <CameraCapture 
-                  onCapture={handlePhotoCapture}
-                  buttonText="Take Photo"
-                  required={true}
-                  facingMode={useFrontCamera ? 'user' : 'environment'}
-                />
-              </Card>
-
-              {/* Visit Purpose */}
-              <Card className={`p-4 border border-slate-200 transition ${!canCapture ? 'opacity-60 pointer-events-none' : ''}`}>
+                
                 <div className="space-y-3">
-                  <Label htmlFor="purpose">Visit Purpose</Label>
+                  <Label htmlFor="purpose">Purpose *</Label>
                   <select
                     id="purpose"
                     value={visitPurpose}
                     onChange={(e) => setVisitPurpose(e.target.value)}
                     className="w-full h-10 px-3 py-2 border border-slate-300 rounded-md bg-white text-sm"
-                    disabled={!canCapture}
+                    disabled={!selectedCustomer || !visitType}
+                    required
                   >
                     <option value="">Select purpose</option>
                     <option value="lead_generation">Lead Generation</option>
@@ -268,20 +245,43 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
                 </div>
               </Card>
 
-              {/* Visit Notes */}
-              <Card className={`p-4 border border-slate-200 transition ${!canFillDetails ? 'opacity-60 pointer-events-none' : ''}`}>
-                <div className="space-y-3">
-                  <Label htmlFor="notes">Visit Notes</Label>
-                  <Textarea
-                    id="notes"
-                    placeholder="Discussion points, outcomes, next steps, client feedback..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    rows={4}
-                    disabled={!canFillDetails}
-                  />
+              {/* Visit Photo */}
+              <Card className="p-4 border border-slate-200">
+                <div className="flex items-center gap-3 mb-3">
+                  <Camera className="w-5 h-5 text-emerald-600" />
+                  <h3 className="font-medium text-slate-800">Visit Photo *</h3>
                 </div>
+                <p className="text-xs text-slate-500 mb-3">Required to start the visit</p>
+                
+                {!photoData ? (
+                  <CameraCapture
+                    onCapture={handlePhotoCapture}
+                    buttonText="Take Visit Photo"
+                    required
+                    disabled={!selectedCustomer || !visitType || !visitPurpose}
+                  />
+                ) : (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-emerald-700">
+                        <Camera className="w-4 h-4" />
+                        <span className="font-medium text-sm">Photo Captured</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPhotoData(null)}
+                        className="border-emerald-200 text-emerald-700 h-8 text-xs"
+                      >
+                        Retake
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </Card>
+
+
 
             </form>
           )}
@@ -299,10 +299,19 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
           <Button 
             onClick={handleSubmit}
             disabled={!attendanceAllowed || !canSubmit}
-            className={`bg-blue-600 hover:bg-blue-700 transition-all duration-300 transform hover:scale-105 ${canSubmit ? 'animate-pulse' : ''}`}
+            className={`bg-blue-600 hover:bg-blue-700 transition-all duration-300 transform hover:scale-105 ${canSubmit && !saving ? 'animate-pulse' : ''}`}
           >
-            <Save className="w-4 h-4 mr-2" />
-            Start Visit
+            {saving ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                Starting...
+              </>
+            ) : (
+              <>
+                <Save className="w-4 h-4 mr-2" />
+                Start Visit
+              </>
+            )}
           </Button>
         </div>
 

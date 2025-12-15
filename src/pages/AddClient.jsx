@@ -16,13 +16,14 @@ export default function AddClient() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
-    addressLine1: '',
-    addressLine2: '',
+    houseNo: '',
+    streetArea: '',
     landmark: '',
     city: '',
+    district: '',
     state: '',
-    postalCode: '',
-    country: '',
+    pinCode: '',
+    country: 'India',
     phone: '',
     type: '',
     contactPerson: '',
@@ -52,13 +53,14 @@ export default function AddClient() {
   };
 
   const addressState = useMemo(() => ({
-    street: [formData.addressLine1, formData.addressLine2, formData.landmark].filter(Boolean).join(', '),
+    street: [formData.houseNo, formData.streetArea, formData.landmark].filter(Boolean).join(', '),
     city: formData.city,
+    district: formData.district,
     state: formData.state,
-    postalCode: formData.postalCode,
+    pinCode: formData.pinCode,
     country: formData.country,
     hasCoords: !!(formData.latitude && formData.longitude)
-  }), [formData.addressLine1, formData.addressLine2, formData.landmark, formData.city, formData.state, formData.postalCode, formData.country, formData.latitude, formData.longitude]);
+  }), [formData.houseNo, formData.streetArea, formData.landmark, formData.city, formData.district, formData.state, formData.pinCode, formData.country, formData.latitude, formData.longitude]);
 
   const isAddressReady = useMemo(() => {
     return (addressState.street || '').trim().length > 5 &&
@@ -113,17 +115,18 @@ export default function AddClient() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.addressLine1) return;
+    if (!formData.name || !formData.houseNo || !formData.streetArea) return;
 
     setLoading(true);
     try {
       const fullAddress = [
-        formData.addressLine1,
-        formData.addressLine2,
+        formData.houseNo,
+        formData.streetArea,
         formData.landmark,
         formData.city,
+        formData.district,
         formData.state,
-        formData.postalCode,
+        formData.pinCode,
         formData.country
       ]
         .filter(Boolean)
@@ -133,10 +136,11 @@ export default function AddClient() {
         name: formData.name,
         type: formData.type,
         phone: formData.phone,
-        address: fullAddress || formData.addressLine1,
+        address: fullAddress || formData.houseNo,
         city: formData.city,
+        district: formData.district,
         state: formData.state,
-        postalCode: formData.postalCode,
+        postalCode: formData.pinCode,
         country: formData.country,
         contactPerson: formData.contactPerson,
         email: formData.email,
@@ -219,32 +223,33 @@ export default function AddClient() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="addressLine1">Address Line 1 (House/Building/Flat No.) *</Label>
+                <Label htmlFor="houseNo">House/Flat/Building No. *</Label>
                 <Input
-                  id="addressLine1"
-                  name="addressLine1"
-                  placeholder="e.g., 4, Amrita Shergill Road"
-                  value={formData.addressLine1}
+                  id="houseNo"
+                  name="houseNo"
+                  placeholder="e.g., 123, A-Block, 2nd Floor"
+                  value={formData.houseNo}
                   onChange={handleInputChange}
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="addressLine2">Address Line 2 (Street/Area/Locality)</Label>
+                <Label htmlFor="streetArea">Street/Road/Area/Locality *</Label>
                 <Input
-                  id="addressLine2"
-                  name="addressLine2"
-                  placeholder="e.g., 1st Floor, Block A, Near Old Temple"
-                  value={formData.addressLine2}
+                  id="streetArea"
+                  name="streetArea"
+                  placeholder="e.g., MG Road, Sector 15, Koramangala"
+                  value={formData.streetArea}
                   onChange={handleInputChange}
+                  required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="landmark">Sub-Locality / Landmark (Optional)</Label>
+                <Label htmlFor="landmark">Landmark (Optional)</Label>
                 <Input
                   id="landmark"
                   name="landmark"
-                  placeholder="e.g., Defence Colony or Near Metro Station"
+                  placeholder="e.g., Near Metro Station, Opposite Mall"
                   value={formData.landmark}
                   onChange={handleInputChange}
                 />
@@ -252,48 +257,98 @@ export default function AddClient() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="city">City / Town *</Label>
+                  <Label htmlFor="city">City/Town/Village *</Label>
                   <Input
                     id="city"
                     name="city"
-                    placeholder="e.g., New Delhi"
+                    placeholder="e.g., Bangalore, Mumbai, Pune"
                     value={formData.city}
                     onChange={handleInputChange}
                     required
                   />
                 </div>
                 <div>
-                  <Label htmlFor="state">State / Territory *</Label>
+                  <Label htmlFor="district">District</Label>
                   <Input
+                    id="district"
+                    name="district"
+                    placeholder="e.g., Bangalore Urban, Mumbai"
+                    value={formData.district}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="state">State/UT *</Label>
+                  <select
                     id="state"
                     name="state"
-                    placeholder="e.g., Delhi"
                     value={formData.state}
                     onChange={handleInputChange}
+                    className="w-full h-10 px-3 py-2 border border-slate-300 rounded-md bg-white text-sm"
+                    required
+                  >
+                    <option value="">Select State</option>
+                    <option value="Andhra Pradesh">Andhra Pradesh</option>
+                    <option value="Karnataka">Karnataka</option>
+                    <option value="Maharashtra">Maharashtra</option>
+                    <option value="Tamil Nadu">Tamil Nadu</option>
+                    <option value="Gujarat">Gujarat</option>
+                    <option value="Rajasthan">Rajasthan</option>
+                    <option value="Uttar Pradesh">Uttar Pradesh</option>
+                    <option value="West Bengal">West Bengal</option>
+                    <option value="Madhya Pradesh">Madhya Pradesh</option>
+                    <option value="Bihar">Bihar</option>
+                    <option value="Haryana">Haryana</option>
+                    <option value="Punjab">Punjab</option>
+                    <option value="Odisha">Odisha</option>
+                    <option value="Kerala">Kerala</option>
+                    <option value="Jharkhand">Jharkhand</option>
+                    <option value="Assam">Assam</option>
+                    <option value="Chhattisgarh">Chhattisgarh</option>
+                    <option value="Himachal Pradesh">Himachal Pradesh</option>
+                    <option value="Uttarakhand">Uttarakhand</option>
+                    <option value="Goa">Goa</option>
+                    <option value="Tripura">Tripura</option>
+                    <option value="Meghalaya">Meghalaya</option>
+                    <option value="Manipur">Manipur</option>
+                    <option value="Nagaland">Nagaland</option>
+                    <option value="Arunachal Pradesh">Arunachal Pradesh</option>
+                    <option value="Mizoram">Mizoram</option>
+                    <option value="Sikkim">Sikkim</option>
+                    <option value="Delhi">Delhi</option>
+                    <option value="Chandigarh">Chandigarh</option>
+                    <option value="Puducherry">Puducherry</option>
+                    <option value="Jammu and Kashmir">Jammu and Kashmir</option>
+                    <option value="Ladakh">Ladakh</option>
+                  </select>
+                </div>
+                <div>
+                  <Label htmlFor="pinCode">PIN Code *</Label>
+                  <Input
+                    id="pinCode"
+                    name="pinCode"
+                    placeholder="e.g., 560001"
+                    value={formData.pinCode}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '').slice(0, 6);
+                      setFormData({...formData, pinCode: value});
+                    }}
+                    maxLength={6}
+                    pattern="[0-9]{6}"
                     required
                   />
                 </div>
-                <div>
-                  <Label htmlFor="postalCode">PIN Code (6-digit) *</Label>
-                  <Input
-                    id="postalCode"
-                    name="postalCode"
-                    placeholder="e.g., 110003"
-                    value={formData.postalCode}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="country">Country</Label>
-                  <Input
-                    id="country"
-                    name="country"
-                    placeholder="INDIA"
-                    value={formData.country}
-                    onChange={handleInputChange}
-                  />
-                </div>
+              </div>
+              <div>
+                <Label htmlFor="country">Country</Label>
+                <Input
+                  id="country"
+                  name="country"
+                  value={formData.country}
+                  onChange={handleInputChange}
+                  disabled
+                  className="bg-slate-50"
+                />
               </div>
             </div>
           </Card>
@@ -384,10 +439,12 @@ export default function AddClient() {
             loading={loading}
             disabled={
               !formData.name ||
-              !formData.addressLine1 ||
+              !formData.houseNo ||
+              !formData.streetArea ||
               !formData.city ||
               !formData.state ||
-              !formData.postalCode ||
+              !formData.pinCode ||
+              formData.pinCode.length !== 6 ||
               loading
             }
             variant="primary"

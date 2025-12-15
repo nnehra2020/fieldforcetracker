@@ -137,6 +137,25 @@ export default function AdminDashboard() {
 
   const todayLabel = format(new Date(selectedDate + 'T00:00:00'), 'EEEE, d MMM yyyy');
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
+            <Users className="w-8 h-8 text-blue-600 animate-pulse" />
+          </div>
+          <h2 className="text-xl font-semibold text-slate-900 mb-2">Loading Team Dashboard</h2>
+          <p className="text-slate-500 mb-6">Gathering team activity data...</p>
+          <div className="flex items-center justify-center gap-1">
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
@@ -208,7 +227,7 @@ export default function AdminDashboard() {
 
       {/* Stats Overview */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-12 pb-12 space-y-8">
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 animate-fade-in">
           <Card className="bg-white/80 backdrop-blur-sm p-4 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center">
@@ -331,41 +350,47 @@ export default function AdminDashboard() {
                 const latestVisitDistance = employeeVisits.length > 0 ? getDistanceMeters(employeeVisits[0]) : null;
                 
                 return (
-                  <div 
-                    key={employee.id} 
-                    className="flex items-center justify-between p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition-colors"
-                    onClick={() => navigate(`/employee-detail?id=${employee.id}`)}
-                  >
-                    <div className="flex items-center">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-medium relative ${
-                        status === 'active' ? 'bg-green-500' :
-                        status === 'suspicious' ? 'bg-red-500' : 'bg-gray-400'
-                      }`}>
-                        {employee.name?.[0] || employee.email?.[0] || 'U'}
-                        {status === 'active' && (
-                          <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full border-2 border-white" />
-                        )}
+                  <div key={employee.id} className="p-3 bg-slate-50 rounded-xl">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center min-w-0 flex-1">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-medium relative flex-shrink-0 ${
+                          status === 'active' ? 'bg-green-500' :
+                          status === 'suspicious' ? 'bg-red-500' : 'bg-gray-400'
+                        }`}>
+                          {employee.name?.[0] || employee.email?.[0] || 'U'}
+                          {status === 'active' && (
+                            <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full border-2 border-white" />
+                          )}
+                        </div>
+                        <div className="ml-3 min-w-0 flex-1">
+                          <p className="font-medium text-gray-900 truncate">{employee.name}</p>
+                          <p className="text-sm text-gray-500 truncate">{employee.territory || 'General'}</p>
+                        </div>
                       </div>
-                      <div className="ml-3">
-                        <p className="font-medium text-gray-900">{employee.name}</p>
-                        <p className="text-sm text-gray-500">{employee.territory || 'General'}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-center">
+                      <div className="text-center flex-shrink-0">
                         <p className="text-lg font-bold text-gray-900">{employeeVisits.length}</p>
                         <p className="text-xs text-gray-500">Visits</p>
                       </div>
-                      {latestVisitDistance != null && (
-                        <span className="px-2 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-medium">
-                          {(latestVisitDistance/1000).toFixed(2)} km
-                        </span>
-                      )}
-                      {suspiciousCount > 0 && (
-                        <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">
-                          {suspiciousCount} Alert{suspiciousCount > 1 ? 's' : ''}
-                        </span>
-                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {latestVisitDistance != null && (
+                          <span className="px-2 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-medium whitespace-nowrap">
+                            {(latestVisitDistance/1000).toFixed(2)} km
+                          </span>
+                        )}
+                        {suspiciousCount > 0 && (
+                          <span className="px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium whitespace-nowrap">
+                            {suspiciousCount} Alert{suspiciousCount > 1 ? 's' : ''}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => navigate(`/employee-detail?id=${employee.id}`)}
+                        className="text-xs font-medium text-blue-600 hover:text-blue-700 underline flex-shrink-0"
+                      >
+                        View
+                      </button>
                     </div>
                   </div>
                 );
@@ -392,11 +417,7 @@ export default function AdminDashboard() {
           </div>
 
           <div className="p-6">
-            {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-              </div>
-            ) : todayVisits.length === 0 ? (
+            {todayVisits.length === 0 ? (
               <div className="text-center py-12">
                 <MapPin className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                 <h3 className="font-medium text-gray-900 mb-2">No activity today</h3>
@@ -411,52 +432,52 @@ export default function AdminDashboard() {
                     if (alertsView === 'resolved') return getLocationStatus(visit) === 'override';
                     return true;
                   })
-                  .map(visit => {
+                  .map((visit, index) => {
                   const status = getLocationStatus(visit);
                   const employee = teamMembers.find(e => e.email === visit.users?.email) || visit.users || null;
                   const distance = getDistanceMeters(visit);
                   
                   return (
-                    <div 
-                      key={visit.id} 
-                      className="flex items-center justify-between p-4 bg-gradient-to-r from-slate-50 to-gray-50 rounded-xl border border-slate-200 hover:shadow-md transition-all duration-200 cursor-pointer"
-                      onClick={() => {
-                        setSelectedVisit(visit);
-                        setShowVisitModal(true);
-                      }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-blue-600 font-semibold">
-                          {(employee?.name || employee?.email || 'U')?.charAt(0).toUpperCase()}
+                    <div key={visit.id} className="animate-slide-up" style={{ animationDelay: `${index * 100}ms` }}>
+                      <div className="p-4 bg-gradient-to-r from-slate-50 to-gray-50 rounded-xl border border-slate-200 hover:shadow-md transition-all duration-200">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-blue-600 font-semibold flex-shrink-0">
+                            {(employee?.name || employee?.email || 'U')?.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h4 className="font-semibold text-slate-900 truncate">{visit.customers?.name || 'Unknown Customer'}</h4>
+                            <p className="text-sm text-slate-600 truncate">
+                              {employee?.name || employee?.email || 'Unknown Employee'} • {formatDateTime(visit.created_at)}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <h4 className="font-semibold text-slate-900">{visit.customers?.name || 'Unknown Customer'}</h4>
-                          <p className="text-sm text-slate-600">
-                            {employee?.name || employee?.email || 'Unknown Employee'} • {formatDateTime(visit.created_at)}
-                          </p>
+                        
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`px-3 py-1 rounded-lg text-xs font-medium border whitespace-nowrap ${
+                            status === 'verified' ? 'bg-green-100 text-green-700 border-green-200' :
+                            status === 'suspicious' ? 'bg-red-100 text-red-700 border-red-200' :
+                            status === 'override' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                          }`}>
+                            {status === 'verified' ? 'Verified' :
+                             status === 'suspicious' ? 'Alert' :
+                             status === 'override' ? 'Override' : 'Pending'}
+                          </span>
+                          {visit.geofence_override_reason && (
+                            <span className="px-2 py-1 rounded-lg text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 whitespace-nowrap">
+                              Override
+                            </span>
+                          )}
+                          {distance != null && (
+                            <span className="text-xs text-slate-600 bg-slate-100 px-2 py-1 rounded-lg whitespace-nowrap">
+                              {distance >= 1000 ? `${(distance/1000).toFixed(2)} km` : `${distance} m`}
+                            </span>
+                          )}
+                          {visit.order_value && (
+                            <span className="text-xs text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200 whitespace-nowrap">
+                              ₹{Number(visit.order_value).toLocaleString('en-IN')}
+                            </span>
+                          )}
                         </div>
-                      </div>
-                      
-                      <div className="flex items-center gap-2">
-                        <span className={`px-3 py-1 rounded-lg text-xs font-medium border ${
-                          status === 'verified' ? 'bg-green-100 text-green-700 border-green-200' :
-                          status === 'suspicious' ? 'bg-red-100 text-red-700 border-red-200' :
-                          status === 'override' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'
-                        }`}>
-                          {status === 'verified' ? 'Verified' :
-                           status === 'suspicious' ? 'Alert' :
-                           status === 'override' ? 'Resolved' : 'Pending'}
-                        </span>
-                        {distance != null && (
-                          <span className="text-xs text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">
-                            {distance >= 1000 ? `${(distance/1000).toFixed(2)} km` : `${distance} m`}
-                          </span>
-                        )}
-                        {visit.order_value && (
-                          <span className="text-xs text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
-                            ₹{Number(visit.order_value).toLocaleString('en-IN')}
-                          </span>
-                        )}
                       </div>
                     </div>
                   );

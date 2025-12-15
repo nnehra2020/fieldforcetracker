@@ -151,7 +151,7 @@ return (
       <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-12 pb-12">
         <div className="max-w-md mx-auto">
           {/* Login Form */}
-          <Card className="bg-white/80 backdrop-blur-sm p-8 shadow-lg border border-slate-200/50 rounded-2xl">
+          <Card className="bg-white/80 backdrop-blur-sm p-8 shadow-lg border border-slate-200/50 rounded-2xl animate-slide-up">
             <div className="text-center mb-6">
               <h2 className="text-xl font-semibold text-slate-900 mb-2">
                 {isSignUp ? 'Create Account' : 'Welcome Back'}
@@ -240,7 +240,7 @@ return (
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium"
+                className="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all duration-200 disabled:opacity-70"
               >
                 {loading ? (
                   <>

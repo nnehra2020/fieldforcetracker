@@ -48,6 +48,25 @@ export default function EmployeeManagement() {
     }
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 bg-gradient-to-br from-blue-100 to-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
+            <Users className="w-8 h-8 text-blue-600 animate-pulse" />
+          </div>
+          <h2 className="text-xl font-semibold text-slate-900 mb-2">Loading Employee Management</h2>
+          <p className="text-slate-500 mb-6">Fetching employee records...</p>
+          <div className="flex items-center justify-center gap-1">
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+            <div className="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
@@ -76,8 +95,8 @@ export default function EmployeeManagement() {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-12 pb-12 space-y-8">
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-fade-in">
+          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center">
                 <Users className="w-6 h-6 text-blue-600" />
@@ -89,7 +108,7 @@ export default function EmployeeManagement() {
             </div>
           </Card>
 
-          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl">
+          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-100 to-emerald-100 flex items-center justify-center">
                 <Users className="w-6 h-6 text-green-600" />
@@ -101,7 +120,7 @@ export default function EmployeeManagement() {
             </div>
           </Card>
 
-          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl">
+          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
             <div className="flex items-center justify-center">
               <Button
                 onClick={() => setShowAddEmployee(true)}
@@ -126,11 +145,7 @@ export default function EmployeeManagement() {
             </div>
           </div>
 
-          {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-            </div>
-          ) : (
+          <div className="animate-slide-up">
             <EmployeeList 
               employees={employees}
               onEditEmployee={(employee) => {
@@ -138,7 +153,7 @@ export default function EmployeeManagement() {
               }}
               onDeleteEmployee={handleDeleteEmployee}
             />
-          )}
+          </div>
         </Card>
       </div>
 

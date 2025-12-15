@@ -553,7 +553,10 @@ export const SupabaseProvider = ({ children }) => {
         .eq('date', todayStr)
         .maybeSingle();
       
-      if (error) throw error;
+      if (error) {
+        console.error('Attendance query error:', error);
+        return null;
+      }
       return data;
     } catch (error) {
       console.error('Error loading today attendance:', error);
