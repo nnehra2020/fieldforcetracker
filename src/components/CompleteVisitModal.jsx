@@ -18,6 +18,7 @@ export default function CompleteVisitModal({ isOpen, onClose, onSuccess, visitId
   const [saving, setSaving] = useState(false);
   const [savingNotes, setSavingNotes] = useState(false);
   const [error, setError] = useState('');
+  const [originalNotes, setOriginalNotes] = useState('');
 
   const isCompleted = visit?.status === 'completed';
   const canComplete = !isCompleted && Boolean(checkoutData) && Boolean(outcome);
@@ -33,6 +34,7 @@ export default function CompleteVisitModal({ isOpen, onClose, onSuccess, visitId
           setError('Visit not found.');
         } else {
           setVisit(data);
+          setOriginalNotes(data.notes || '');
           if (data.visit_outcome) setOutcome(data.visit_outcome);
           if (data.order_value) setOrderValue(data.order_value.toString());
         }
@@ -55,6 +57,7 @@ export default function CompleteVisitModal({ isOpen, onClose, onSuccess, visitId
       setCheckoutData(null);
       setError('');
       setLoading(true);
+      setOriginalNotes('');
     }
   }, [isOpen]);
 
@@ -93,10 +96,14 @@ export default function CompleteVisitModal({ isOpen, onClose, onSuccess, visitId
 
   const handleSaveNotes = async () => {
     if (!visit) return;
+    const currentNotes = visit.notes || '';
+    if (currentNotes === originalNotes) return; // No changes to save
+    
     try {
       setSavingNotes(true);
       setError('');
-      await updateVisitNotes(visit.id, visit.notes || '');
+      await updateVisitNotes(visit.id, currentNotes);
+      setOriginalNotes(currentNotes); // Update original after successful save
     } catch (err) {
       setError(err.message || 'Failed to save notes.');
     } finally {
@@ -218,6 +225,7 @@ export default function CompleteVisitModal({ isOpen, onClose, onSuccess, visitId
                       value={outcome}
                       onChange={(e) => setOutcome(e.target.value)}
                       className="w-full h-10 px-3 py-2 border border-slate-300 rounded-md bg-white text-sm transition-all duration-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
+                      disabled={saving || savingNotes}
                       required
                     >
                       <option value="">Select outcome</option>
@@ -239,6 +247,7 @@ export default function CompleteVisitModal({ isOpen, onClose, onSuccess, visitId
                       value={orderValue}
                       onChange={(e) => setOrderValue(e.target.value)}
                       className="w-full h-10 px-3 py-2 border border-slate-300 rounded-md bg-white text-sm transition-all duration-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
+                      disabled={saving || savingNotes}
                     />
                   </div>
 
@@ -261,6 +270,7 @@ export default function CompleteVisitModal({ isOpen, onClose, onSuccess, visitId
                       id="notes"
                       value={visit.notes || ''}
                       onChange={(e) => setVisit(prev => ({ ...prev, notes: e.target.value }))}
+                      disabled={saving || savingNotes}
                       placeholder="Summary, next steps, blockers..."
                       rows={3}
                       className="transition-all duration-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200"
