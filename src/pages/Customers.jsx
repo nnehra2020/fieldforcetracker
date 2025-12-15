@@ -277,8 +277,8 @@ export default function Customers() {
           </div>
 
           {/* Filters */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
+          <div className="space-y-3">
+            <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-white/50" />
               <input
                 type="text"
@@ -293,7 +293,7 @@ export default function Customers() {
                 <select
                   value={selectedCity}
                   onChange={(e) => setSelectedCity(e.target.value)}
-                  className="h-10 px-3 rounded-lg border border-white/30 bg-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-white/30 transition-all duration-200"
+                  className="flex-1 h-10 px-3 rounded-lg border border-white/30 bg-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-white/30 transition-all duration-200"
                 >
                   {cityOptions.map(city => (
                     <option key={city} value={city} className="text-slate-900">
@@ -304,7 +304,7 @@ export default function Customers() {
               )}
               <Button 
                 size="sm"
-                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-4 py-2 rounded-lg transition-all duration-200 transform hover:scale-105"
+                className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-4 py-2 rounded-lg transition-all duration-200 transform hover:scale-105 whitespace-nowrap"
                 onClick={() => {
                   setSelectedCustomer(null);
                   setEditingCustomer(null);

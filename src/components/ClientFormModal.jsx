@@ -47,7 +47,13 @@ export default function ClientFormModal({
       setForm({ ...emptyForm, ...initialData });
       setGeoStatus('');
       setGeoLoading(false);
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
     }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
     // intentionally only on open toggle to avoid repeated state resets
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -306,7 +312,7 @@ export default function ClientFormModal({
             <div>
               <h4 className="text-sm font-semibold text-slate-800 mb-3">Location Coordinates</h4>
               <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-200">
+                <div className="p-3 bg-blue-50 rounded-lg border border-blue-200 space-y-3">
                   <div>
                     <p className="text-sm font-medium text-blue-900">Auto-detect coordinates</p>
                     <p className="text-xs text-blue-700">Fill address fields above, then click to get coordinates</p>
@@ -316,7 +322,7 @@ export default function ClientFormModal({
                     size="sm"
                     onClick={handleGeocode}
                     disabled={geoLoading}
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white"
                   >
                     <MapPin className="w-4 h-4 mr-2" />
                     {geoLoading ? 'Detecting...' : 'Get Coordinates'}

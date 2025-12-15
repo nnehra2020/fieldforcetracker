@@ -174,7 +174,7 @@ export default function EmployeeDashboard() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-12">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center">
                 <span className="text-lg font-semibold text-white">{displayName?.charAt(0) || 'U'}</span>
@@ -184,8 +184,8 @@ export default function EmployeeDashboard() {
                 <h1 className="text-xl font-semibold text-white">{displayName}</h1>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
+            <div className="flex items-center justify-between sm:justify-end gap-3">
+              <div className="text-left sm:text-right">
                 <div className="flex items-center gap-2 text-sm">
                   <Calendar className="w-4 h-4 text-white" />
                   <span className="text-white">{format(new Date(), 'MMM dd')}</span>
@@ -593,23 +593,25 @@ function VisitCard({ visit, onClick }) {
           }`} />
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-3 mb-2">
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-2">
             <div className="min-w-0 flex-1">
               <h4 className="font-semibold text-slate-900 truncate group-hover:text-blue-600 transition-all duration-300">
                 {sanitizeText(visit.customers?.name) || 'Customer'}
               </h4>
               <p className="text-sm text-slate-500 flex items-center gap-1 mt-1">
-                <Clock className="w-3 h-3" />
-                {(() => {
-                  try {
-                    return formatDateTime(visit.created_at);
-                  } catch {
-                    return sanitizeText(visit.created_at) || 'Unknown time';
-                  }
-                })()}
+                <Clock className="w-3 h-3 flex-shrink-0" />
+                <span className="truncate">
+                  {(() => {
+                    try {
+                      return formatDateTime(visit.created_at);
+                    } catch {
+                      return sanitizeText(visit.created_at) || 'Unknown time';
+                    }
+                  })()}
+                </span>
               </p>
             </div>
-            <Badge className={`text-xs px-2 py-1 transition-all duration-300 group-hover:scale-105 ${
+            <Badge className={`text-xs px-2 py-1 transition-all duration-300 group-hover:scale-105 self-start whitespace-nowrap ${
               isCompleted 
                 ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 group-hover:bg-emerald-200' 
                 : 'bg-amber-100 text-amber-700 border border-amber-200 group-hover:bg-amber-200'
