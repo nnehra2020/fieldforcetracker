@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button.jsx";
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { formatDateTime, formatLocalTime } from '../utils/dateUtils.js';
+import VisitDetailsModal from '@/components/VisitDetailsModal.jsx';
 
 export default function EmployeeDetail() {
   const navigate = useNavigate();
@@ -21,6 +22,9 @@ export default function EmployeeDetail() {
   const [attendance, setAttendance] = useState([]);
   const [selectedDate, setSelectedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [loading, setLoading] = useState(true);
+  const [selectedVisit, setSelectedVisit] = useState(null);
+  const [showVisitModal, setShowVisitModal] = useState(false);
+  const [visitFilter, setVisitFilter] = useState('all');
 
   useEffect(() => {
     loadEmployeeData();
@@ -228,7 +232,19 @@ export default function EmployeeDetail() {
         {/* Visits List */}
         <Card className="shadow-lg">
           <div className="p-6 border-b border-slate-100">
-            <h3 className="text-lg font-semibold text-gray-900">Visit Activity</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-gray-900">Employee Visits</h3>
+              <select 
+                value={visitFilter} 
+                onChange={(e) => setVisitFilter(e.target.value)}
+                className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200"
+              >
+                <option value="all">All Visits</option>
+                <option value="suspicious">Alert Only</option>
+                <option value="verified">Verified Only</option>
+                <option value="resolved">Resolved Only</option>
+              </select>
+            </div>
           </div>
           <div className="p-6">
             {visits.length === 0 ? (
@@ -239,10 +255,25 @@ export default function EmployeeDetail() {
               </div>
             ) : (
               <div className="space-y-4">
-                {visits.map(visit => {
+                {visits
+                  .filter(visit => {
+                    const status = getLocationStatus(visit);
+                    if (visitFilter === 'suspicious') return status === 'suspicious';
+                    if (visitFilter === 'verified') return status === 'verified';
+                    if (visitFilter === 'resolved') return status === 'override';
+                    return true;
+                  })
+                  .map(visit => {
                   const status = getLocationStatus(visit);
                   return (
-                    <div key={visit.id} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                    <div 
+                      key={visit.id} 
+                      className="flex items-center justify-between p-4 bg-gray-50 rounded-xl cursor-pointer hover:bg-gray-100 transition-colors"
+                      onClick={() => {
+                        setSelectedVisit(visit);
+                        setShowVisitModal(true);
+                      }}
+                    >
                       <div className="flex items-center">
                         <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center mr-3">
                           <Building2 className="w-5 h-5 text-blue-600" />
@@ -261,13 +292,13 @@ export default function EmployeeDetail() {
                         }`}>
                           {status === 'verified' ? 'Verified' :
                            status === 'suspicious' ? 'Alert' :
-                           status === 'override' ? 'Override' : 'Pending'}
+                           status === 'override' ? 'Resolved' : 'Pending'}
                         </span>
                         {visit.distance_from_customer && (
                           <span className="text-xs text-gray-600">
                             {visit.distance_from_customer >= 1000 
-                              ? `${(visit.distance_from_customer/1000).toFixed(2)} km` 
-                              : `${visit.distance_from_customer} m`}
+                              ? (visit.distance_from_customer / 1000).toFixed(2) + ' km'
+                              : visit.distance_from_customer + ' m'}
                           </span>
                         )}
                         {visit.order_value && (
@@ -284,6 +315,36 @@ export default function EmployeeDetail() {
           </div>
         </Card>
       </div>
+      
+      {/* Visit Details Modal */}
+      <VisitDetailsModal 
+        visit={selectedVisit}
+        isOpen={showVisitModal}
+        onClose={() => {
+          setShowVisitModal(false);
+          setSelectedVisit(null);
+        }}
+        onResolveAlert={async (visitId, comment) => {
+          try {
+            const { error } = await supabase
+              .from('visits')
+              .update({ 
+                geofence_override_reason: comment,
+                is_verified: true,
+                geofence_status: 'override'
+              })
+              .eq('id', visitId);
+            if (error) {
+              console.error('Database error:', error);
+              throw error;
+            }
+            await loadEmployeeData();
+          } catch (error) {
+            console.error('Resolve alert error:', error);
+            throw new Error('Failed to resolve alert: ' + error.message);
+          }
+        }}
+      />
     </div>
   );
 }

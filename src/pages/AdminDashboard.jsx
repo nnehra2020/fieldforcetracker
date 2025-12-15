@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import LogoutButton from "@/components/LogoutButton.jsx";
 import { formatDateTime } from '../utils/dateUtils.js';
+import VisitDetailsModal from '@/components/VisitDetailsModal.jsx';
 
 // Distance thresholds for location verification
 const DISTANCE_THRESHOLDS = {
@@ -40,6 +41,8 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [alertsView, setAlertsView] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedVisit, setSelectedVisit] = useState(null);
+  const [showVisitModal, setShowVisitModal] = useState(false);
 
   
   useEffect(() => {
@@ -100,6 +103,7 @@ export default function AdminDashboard() {
 
   const verifiedVisits = todayVisits.filter(v => getLocationStatus(v) === 'verified').length;
   const suspiciousVisits = todayVisits.filter(v => getLocationStatus(v) === 'suspicious').length;
+  const resolvedVisits = todayVisits.filter(v => getLocationStatus(v) === 'override').length;
   const totalCheckIns = attendance.length;
   const activeEmployees = teamMembers.filter(m => m.role !== 'admin').length;
   const totalOrderValue = todayVisits.reduce((sum, v) => sum + (Number(v.order_value) || 0), 0);
@@ -204,7 +208,7 @@ export default function AdminDashboard() {
 
       {/* Stats Overview */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 -mt-12 pb-12 space-y-8">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
           <Card className="bg-white/80 backdrop-blur-sm p-4 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center">
@@ -253,6 +257,18 @@ export default function AdminDashboard() {
             </div>
           </Card>
           
+          <Card className="bg-white/80 backdrop-blur-sm p-4 shadow-lg border border-slate-200/50 rounded-2xl hover:shadow-xl transition-all duration-300">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6 text-amber-600" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-600 font-medium">Resolved</p>
+                <p className="text-2xl font-bold text-slate-900">{resolvedVisits}</p>
+              </div>
+            </div>
+          </Card>
+          
           <Card className={`backdrop-blur-sm p-4 shadow-lg rounded-2xl hover:shadow-xl transition-all duration-300 ${
             suspiciousVisits > 0 
               ? 'bg-red-50/80 border-red-200/50' 
@@ -292,7 +308,10 @@ export default function AdminDashboard() {
                 </div>
               </div>
               <Button 
-                onClick={() => setAlertsView('suspicious')}
+                onClick={() => {
+                  setAlertsView('suspicious');
+                  document.querySelector('[data-section="recent-activity"]')?.scrollIntoView({ behavior: 'smooth' });
+                }}
                 className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-all duration-200 transform hover:scale-105"
               >
                 Review Alerts
@@ -302,9 +321,8 @@ export default function AdminDashboard() {
         )}
         
         {/* Team Overview */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl">
-            <h3 className="text-lg font-semibold text-slate-900 mb-4">Team Activity</h3>
+        <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl">
+          <h3 className="text-lg font-semibold text-slate-900 mb-4">Team Activity</h3>
             <div className="space-y-4">
               {filteredTeam.map(employee => {
                 const employeeVisits = todayVisits.filter(v => v.users?.email === employee.email);
@@ -313,7 +331,11 @@ export default function AdminDashboard() {
                 const latestVisitDistance = employeeVisits.length > 0 ? getDistanceMeters(employeeVisits[0]) : null;
                 
                 return (
-                  <div key={employee.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                  <div 
+                    key={employee.id} 
+                    className="flex items-center justify-between p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition-colors"
+                    onClick={() => navigate(`/employee-detail?id=${employee.id}`)}
+                  >
                     <div className="flex items-center">
                       <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-medium relative ${
                         status === 'active' ? 'bg-green-500' :
@@ -344,48 +366,15 @@ export default function AdminDashboard() {
                           {suspiciousCount} Alert{suspiciousCount > 1 ? 's' : ''}
                         </span>
                       )}
-                      <button
-                        onClick={() => navigate(`/employee-detail?id=${employee.id}`)}
-                        className="text-xs font-medium text-blue-600 hover:text-blue-700 underline"
-                      >
-                        View
-                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
-          </Card>
-          
-          <Card className="bg-white/80 backdrop-blur-sm p-6 shadow-lg border border-slate-200/50 rounded-2xl">
-            <h3 className="text-lg font-semibold text-slate-900 mb-4">Today's Summary</h3>
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Total Check-ins</span>
-                <span className="font-semibold text-gray-900">{totalCheckIns}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Visits Completed</span>
-                <span className="font-semibold text-gray-900">{todayVisits.length}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Verified Locations</span>
-                <span className="font-semibold text-green-600">{verifiedVisits}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Security Alerts</span>
-                <span className="font-semibold text-red-600">{suspiciousVisits}</span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-600">Order Value</span>
-                <span className="font-semibold text-indigo-700">₹{totalOrderValue.toLocaleString('en-IN')}</span>
-              </div>
-            </div>
-          </Card>
-        </div>
+        </Card>
 
         {/* Recent Activity */}
-        <Card className="bg-white/80 backdrop-blur-sm shadow-lg border border-slate-200/50 rounded-2xl">
+        <Card className="bg-white/80 backdrop-blur-sm shadow-lg border border-slate-200/50 rounded-2xl" data-section="recent-activity">
           <div className="p-6 border-b border-slate-200">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-slate-900">Recent Activity</h3>
@@ -395,8 +384,9 @@ export default function AdminDashboard() {
                 className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200"
               >
                 <option value="all">All Visits</option>
-                <option value="suspicious">Suspicious Only</option>
+                <option value="suspicious">Alert Only</option>
                 <option value="verified">Verified Only</option>
+                <option value="resolved">Resolved Only</option>
               </select>
             </div>
           </div>
@@ -418,6 +408,7 @@ export default function AdminDashboard() {
                   .filter(visit => {
                     if (alertsView === 'suspicious') return getLocationStatus(visit) === 'suspicious';
                     if (alertsView === 'verified') return getLocationStatus(visit) === 'verified';
+                    if (alertsView === 'resolved') return getLocationStatus(visit) === 'override';
                     return true;
                   })
                   .map(visit => {
@@ -426,7 +417,14 @@ export default function AdminDashboard() {
                   const distance = getDistanceMeters(visit);
                   
                   return (
-                    <div key={visit.id} className="flex items-center justify-between p-4 bg-gradient-to-r from-slate-50 to-gray-50 rounded-xl border border-slate-200 hover:shadow-md transition-all duration-200">
+                    <div 
+                      key={visit.id} 
+                      className="flex items-center justify-between p-4 bg-gradient-to-r from-slate-50 to-gray-50 rounded-xl border border-slate-200 hover:shadow-md transition-all duration-200 cursor-pointer"
+                      onClick={() => {
+                        setSelectedVisit(visit);
+                        setShowVisitModal(true);
+                      }}
+                    >
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-100 to-indigo-100 flex items-center justify-center text-blue-600 font-semibold">
                           {(employee?.name || employee?.email || 'U')?.charAt(0).toUpperCase()}
@@ -447,13 +445,8 @@ export default function AdminDashboard() {
                         }`}>
                           {status === 'verified' ? 'Verified' :
                            status === 'suspicious' ? 'Alert' :
-                           status === 'override' ? 'Override' : 'Pending'}
+                           status === 'override' ? 'Resolved' : 'Pending'}
                         </span>
-                        {visit.geofence_override_reason && (
-                          <span className="px-2 py-1 rounded-lg text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200">
-                            Override
-                          </span>
-                        )}
                         {distance != null && (
                           <span className="text-xs text-slate-600 bg-slate-100 px-2 py-1 rounded-lg">
                             {distance >= 1000 ? `${(distance/1000).toFixed(2)} km` : `${distance} m`}
@@ -474,6 +467,35 @@ export default function AdminDashboard() {
         </Card>
       </div>
       
+      {/* Visit Details Modal */}
+      <VisitDetailsModal 
+        visit={selectedVisit}
+        isOpen={showVisitModal}
+        onClose={() => {
+          setShowVisitModal(false);
+          setSelectedVisit(null);
+        }}
+        onResolveAlert={async (visitId, comment) => {
+          try {
+            const { error } = await supabase
+              .from('visits')
+              .update({ 
+                geofence_override_reason: comment,
+                is_verified: true,
+                geofence_status: 'override'
+              })
+              .eq('id', visitId);
+            if (error) {
+              console.error('Database error:', error);
+              throw error;
+            }
+            await loadData();
+          } catch (error) {
+            console.error('Resolve alert error:', error);
+            throw new Error('Failed to resolve alert: ' + error.message);
+          }
+        }}
+      />
 
     </div>
   );

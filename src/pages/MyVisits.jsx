@@ -15,7 +15,7 @@ export default function MyVisits() {
   const [selectedVisitId, setSelectedVisitId] = useState(null);
   const [showCompleteVisitModal, setShowCompleteVisitModal] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(startOfMonth(new Date()));
-  const [filterDate, setFilterDate] = useState('');
+  const [filterDate, setFilterDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [searchQuery, setSearchQuery] = useState('');
   
   useEffect(() => {
@@ -23,12 +23,19 @@ export default function MyVisits() {
   }, [selectedMonth, filterDate]);
   
   const loadVisits = async () => {
-    const start = filterDate ? new Date(`${filterDate}T00:00:00.000Z`) : startOfMonth(selectedMonth);
-    const end = filterDate
-      ? new Date(new Date(`${filterDate}T00:00:00.000Z`).getTime() + 24 * 60 * 60 * 1000)
-      : new Date(endOfMonth(selectedMonth).getTime() + 24 * 60 * 60 * 1000);
-    const data = await getVisitsByRange(start, end);
-    setVisits(data || []);
+    if (filterDate) {
+      const localStart = new Date(`${filterDate}T00:00:00`);
+      const localEnd = new Date(`${filterDate}T23:59:59`);
+      const utcStart = new Date(localStart.getTime() + localStart.getTimezoneOffset() * 60000);
+      const utcEnd = new Date(localEnd.getTime() + localEnd.getTimezoneOffset() * 60000);
+      const data = await getVisitsByRange(utcStart, utcEnd);
+      setVisits(data || []);
+    } else {
+      const start = startOfMonth(selectedMonth);
+      const end = new Date(endOfMonth(selectedMonth).getTime() + 24 * 60 * 60 * 1000);
+      const data = await getVisitsByRange(start, end);
+      setVisits(data || []);
+    }
   };
   const navigate = useNavigate();
 
@@ -43,9 +50,10 @@ export default function MyVisits() {
 
   const groupedVisits = useMemo(() => {
     return filteredVisits.reduce((acc, visit) => {
-      const date = visit.created_at.split('T')[0];
-      if (!acc[date]) acc[date] = [];
-      acc[date].push(visit);
+      const utcDate = new Date(visit.created_at + (visit.created_at.endsWith('Z') ? '' : 'Z'));
+      const localDate = format(utcDate, 'yyyy-MM-dd');
+      if (!acc[localDate]) acc[localDate] = [];
+      acc[localDate].push(visit);
       return acc;
     }, {});
   }, [filteredVisits]);
@@ -62,14 +70,14 @@ export default function MyVisits() {
   }, [visits]);
 
   const formatDateHeader = (dateStr) => {
-    const today = new Date().toISOString().split('T')[0];
-    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    const visitDate = new Date(dateStr + 'T00:00:00');
+    const today = new Date();
+    const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
     
-    if (dateStr === today) return 'Today';
-    if (dateStr === yesterday) return 'Yesterday';
+    if (visitDate.toDateString() === today.toDateString()) return 'Today';
+    if (visitDate.toDateString() === yesterday.toDateString()) return 'Yesterday';
     
-    const date = new Date(dateStr);
-    return format(date, 'EEEE, MMM d');
+    return format(visitDate, 'EEEE, MMM d');
   };
 
   return (
@@ -138,9 +146,9 @@ export default function MyVisits() {
             <input
               type="date"
               className="h-10 rounded-lg border border-white/30 bg-white/10 text-white text-sm px-3 focus:outline-none focus:ring-2 focus:ring-white/30 transition-all duration-200"
-              value={filterDate || new Date().toISOString().split('T')[0]}
+              value={filterDate}
               onChange={(e) => setFilterDate(e.target.value)}
-              max={new Date().toISOString().split('T')[0]}
+              max={format(new Date(), 'yyyy-MM-dd')}
             />
           </div>
         </div>
@@ -159,7 +167,7 @@ export default function MyVisits() {
             <p className="text-slate-500 mb-6 max-w-md mx-auto">
               {searchQuery ? 'Try adjusting your search terms or date filters' : 'Start logging your customer visits to track your progress'}
             </p>
-            {!searchQuery && (!filterDate || filterDate === new Date().toISOString().split('T')[0]) && (
+            {!searchQuery && (!filterDate || filterDate === format(new Date(), 'yyyy-MM-dd')) && (
               <Button onClick={() => navigate('/employee-dashboard')} className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-6 py-2 rounded-lg transition-all duration-200 transform hover:scale-105">
                 Start Your Day
               </Button>

@@ -221,7 +221,7 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
               </Card>
 
               {/* Photo Capture with Location */}
-              <Card className={`p-4 border border-slate-200 transition-all duration-500 hover:shadow-md ${!canCapture ? 'opacity-60 pointer-events-none scale-95' : 'opacity-100 scale-100'}`}>
+              <Card className="p-4 border border-slate-200 transition-all duration-500 hover:shadow-md">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="p-2 rounded-lg bg-green-50 transition-colors duration-200">
                     <Camera className="w-5 h-5 text-green-600" />
@@ -236,16 +236,12 @@ export default function NewVisitModal({ isOpen, onClose, onSuccess }) {
                     onChange={(e) => setUseFrontCamera(e.target.checked)}
                   />
                 </div>
-                {canCapture ? (
-                  <CameraCapture 
-                    onCapture={handlePhotoCapture}
-                    buttonText="Take Photo"
-                    required={true}
-                    facingMode={useFrontCamera ? 'user' : 'environment'}
-                  />
-                ) : (
-                  <p className="text-sm text-slate-500">Select customer and visit type to enable capture.</p>
-                )}
+                <CameraCapture 
+                  onCapture={handlePhotoCapture}
+                  buttonText="Take Photo"
+                  required={true}
+                  facingMode={useFrontCamera ? 'user' : 'environment'}
+                />
               </Card>
 
               {/* Visit Purpose */}
